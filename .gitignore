@@ -1,0 +1,36 @@
+# --- Dados: ficam fora do git (dezenas de GB) ---
+tiles-data/
+*.tif
+*.tiff
+*.laz
+*.las
+*.terrain
+*.pnts
+*.glb
+*.zip
+*.tar.gz
+
+# --- Variáveis de ambiente (senhas, chaves, caminhos da máquina) ---
+.env
+.env.*
+!env.example
+
+# --- Gerados por build ---
+node_modules/
+dist/
+target/
+
+# --- Material de trabalho local, não é código ---
+_backups/
+_capturas/
+passagem_drive/
+terrain-pipeline_antigo-*/
+*.bundle
+CLAUDE.md
+.claude/
+
+# --- Editores e sistema ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

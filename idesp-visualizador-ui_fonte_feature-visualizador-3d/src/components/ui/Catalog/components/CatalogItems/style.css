@@ -1,0 +1,19 @@
+.ant-pagination-item,
+.ant-pagination-item-active,
+.ant-pagination-item:hover {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.ant-pagination-item {
+  color: #8a8066 !important;
+}
+
+.ant-pagination-item-active a {
+  color: #3b372b !important;
+}
+
+.ant-pagination-prev,
+.ant-pagination-next {
+  background-color: #e9e6dd !important;
+}

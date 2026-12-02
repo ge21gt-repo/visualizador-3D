@@ -1,0 +1,30 @@
+logging.level:
+  root: INFO
+
+spring:
+  application:
+    name: idesp-api
+  profiles:
+    active: ${APP_SPRING_PROFILES_ACTIVATE:dev}
+  banner:
+    location: classpath:/banner/idesp-banner.txt
+  jackson:
+    default-property-inclusion: non_empty
+  servlet:
+    multipart:
+      # 50MB era suficiente pra Shapefile/GeoJSON/KML; upload de nuvem de
+      # pontos LiDAR (.laz) pode passar de 100MB por tile.
+      max-file-size: 300MB
+      max-request-size: 300MB
+
+server:
+  tomcat:
+    # Sem isso, se um upload estourar o limite acima no meio do envio, a
+    # conexão só é resetada em vez do Tomcat conseguir devolver um JSON de
+    # erro limpo (precisa "engolir" o resto do corpo já em trânsito).
+    max-swallow-size: -1
+
+tiles:
+  # Diretório com os tiles de terreno/ortofoto já gerados pelo pipeline
+  # batch (tools/terrain-pipeline) — o backend só lê daqui, nunca escreve.
+  storage-path: ${TILES_STORAGE_PATH:/data/tiles}

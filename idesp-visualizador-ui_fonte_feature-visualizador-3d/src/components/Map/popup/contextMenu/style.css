@@ -1,0 +1,6 @@
+.p-0 > * >.leaflet-popup-content {
+    padding: 0;
+}
+.m-0 > * >.leaflet-popup-content {
+    margin: 0;
+}

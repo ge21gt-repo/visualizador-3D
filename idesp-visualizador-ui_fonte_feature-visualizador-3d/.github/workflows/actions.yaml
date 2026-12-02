@@ -1,0 +1,65 @@
+name: ci
+
+# Visualizador 3D: aplicacao separada do visualizador (/mapas), servida em /mapas3d.
+# So DEV (development) e HOM (staging) por enquanto; producao ainda nao foi liberada,
+# entao nao ha gatilho para a main nem uso do kubeconfig de producao.
+on:
+  push:
+    branches:
+      - "staging"
+      - "development"
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      ENVIRONMENT: ${{ github.ref == 'refs/heads/staging' && 'staging' || 'development' }}
+      USER: ${{ github.event.head_commit.author.username }}
+      ENV: ${{ github.ref == 'refs/heads/staging' && 'stg' || 'dev' }}
+      IMAGE: ge21docker/idesp-visualizador-3d
+
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Setup image name and version
+        run: |
+          echo "IMAGE_VERSION=${{ env.IMAGE }}:${{ env.ENV }}-$(git rev-parse --short HEAD)-${{ env.USER }}" >> $GITHUB_ENV
+          echo "ENV_VERSION=${{ env.IMAGE }}:${{ env.ENVIRONMENT }}" >> $GITHUB_ENV
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push container
+        run: |
+          docker build --no-cache --tag ${{ env.IMAGE_VERSION }} --tag ${{ env.ENV_VERSION }} .
+          docker push ${{ env.IMAGE }} --all-tags
+
+      - name: kubectl config
+        uses: tale/kubectl-action@v1
+        with:
+          base64-kube-config: ${{ env.ENVIRONMENT == 'staging' && secrets.IDESP_KUBE_CONFIG_B64_RANCHER_STAGING || secrets.IDESP_KUBE_CONFIG_B64_RANCHER_DEVELOPMENT }}
+
+      - name: Apply image in cluster
+        run: |
+          kubectl -n mapa3d set image \
+            deployment/idesp-mapa3d-${{ env.ENVIRONMENT }} \
+            mapa3d=${{ env.IMAGE_VERSION }}
+
+      # Falha o CI se o pod nao subir saudavel, em vez de reportar sucesso
+      # com um deploy quebrado no cluster.
+      - name: Wait for rollout
+        run: |
+          kubectl -n mapa3d rollout status \
+            deployment/idesp-mapa3d-${{ env.ENVIRONMENT }} \
+            --timeout=300s

@@ -1,0 +1,33 @@
+ul.menu li:hover,
+ul.menu li.active {
+  border-bottom: 0.125rem solid #ed5b5b;
+  transition: all ease-in-out 0.2s;
+  cursor: pointer;
+}
+li {
+  list-style: none;
+}
+.button-small_header {
+  background: #7e0000;
+  width: 4.375rem;
+  border-radius: 0.25rem;
+  padding: 0.375rem 0.5rem;
+}
+.button-small_header p {
+  color: #fff;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 135%; /* 1.0125rem */
+  letter-spacing: 0.0094rem;
+  font-size: 0.75rem;
+}
+.gradient {
+  padding-bottom: 1.25rem;
+  background: linear-gradient(180deg, #e9e6dd 50%, rgba(233, 230, 221, 0) 100%);
+}
+/* .menu-mobile{
+  background: #e9e6dd;
+} */
+
+@media (min-width: 640px) {}
+@media (min-width: 768px) {}

@@ -1,0 +1,178 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Timeline</title>
+    <script
+      type="text/javascript"
+      src="./node_modules/vis-timeline/standalone/umd/vis-timeline-graph2d.min.js"
+    ></script>
+    <script
+      type="text/javascript"
+      src="./node_modules/moment/min/moment.min.js"
+    ></script>
+    <script
+      type="text/javascript"
+      src="./node_modules/moment/min/moment-with-locales.min.js"
+    ></script>
+    <script
+      type="text/javascript"
+      src="./node_modules/moment/locale/pt-br.js"
+    ></script>
+    <link
+      rel="stylesheet"
+      href="./node_modules/vis-timeline/styles/vis-timeline-graph2d.min.css"
+    />
+
+    <style type="text/css">
+      #visualization {
+        width: 600px;
+        height: 400px;
+        border: 1px solid lightgray;
+      }
+
+      .startPlaybackTime,
+      .endPlaybackTime {
+        cursor: ew-resize;
+      }
+
+      .vis-item-overflow {
+        background: transparent!important;
+      }
+
+      .histogram-box {
+        width: 100%;
+        position: absolute;
+        bottom: 0;
+        background-color: green;
+        border-color: red;
+        bottom: 0;
+        left: 0;
+        right: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="visualization"></div>
+    <script type="text/javascript">
+      // DOM element where the Timeline will be attached
+      const container = document.getElementById("visualization");
+
+      // Create a DataSet (allows two way data-binding)
+      const items = new vis.DataSet([
+        {
+          start: "2024-11-01",
+          end: "2024-11-02",
+          duration: "PT24H",
+          type: "range",
+          itemType: "histogram",
+          content: `<div><span class="histogram-count">${350}</span><div class="histogram-box" style="height: ${(100 * 350) / 350}%"></div></div>`
+        },
+        {
+          start: "2024-11-02",
+          end: "2024-11-03",
+          duration: "PT24H",
+          type: "range",
+          itemType: "histogram",
+          content: `<div><span class="histogram-count">${80}</span><div class="histogram-box" style="height: ${(100 * 80) / 350}%"></div></div>`
+        }
+        // { x: "2025-01-06", y: 0 },
+        // { x: "2024-12-07", y: 10 },
+        // { x: "2024-11-02", y: 20 },
+        // { x: "2024-10-08", y: 3 },
+        // { x: "2024-09-09", y: 4 },
+        // { x: "2024-08-10", y: 5 }
+      ]);
+
+      // Configuration for the Timeline
+      const options = {
+        maxHeight: "90%",
+        verticalScroll: true,
+        stack: false,
+        showMajorLabels: true,
+        showCurrentTime: false,
+        zoomMin: 10,
+        zoomable: true,
+        type: "background",
+        margin: {
+          item: 0,
+          axis: 0
+        },
+        format: {
+          minorLabels: {
+            minute: "h:mma",
+            hour: "ha"
+          }
+        },
+        itemsAlwaysDraggable: true,
+        moment: (date) => moment(date).utc(),
+
+        style: "bar",
+
+        stack: true,
+        zoomable: true, // Permite zoom com scroll
+        moveable: true, // Permite mover o gráfico horizontalmente
+
+        dataAxis: {
+          visible: false // Oculta completamente o eixo Y
+        },
+        drawPoints: {
+          enabled: false
+        },
+        interpolation: {
+          enabled: false
+        },
+        graphHeight: "60px",
+        moment: (date) => moment(date),
+        locale: "pt-br",
+
+        start: "2024-08-01",
+        end: "2024-12-12"
+      };
+
+      vis.timeline.components.items.BackgroundItem.prototype._createDomElement =
+        function () {
+          debugger;
+          if (!this.dom) {
+            // create DOM
+            this.dom = {};
+
+            // background box
+            this.dom.box = document.createElement("div");
+            // className is updated in redraw()
+
+            // frame box (to prevent the item contents from overflowing
+            this.dom.frame = document.createElement("div");
+            this.dom.frame.className = "vis-item-overflow";
+            this.dom.box.appendChild(this.dom.frame);
+
+            // contents box
+            this.dom.content = document.createElement("div");
+            this.dom.content.className = "vis-item-content";
+            this.dom.frame.appendChild(this.dom.content);
+
+            // Note: we do NOT attach this item as attribute to the DOM,
+            //       such that background items cannot be selected
+            this.dom.box["timeline-item"] = this; // <-- un-commented from original timeline
+
+            this.dirty = true;
+          }
+        };
+      console.log(vis);
+      // Create a Timeline
+      const graph2d = new vis.Timeline(container, items, options);
+
+      graph2d.addCustomTime("2024-11-02", "startPlaybackTime");
+      graph2d.addCustomTime("2024-12-02", "endPlaybackTime");
+
+      // graph2d.on("select", function (event) {
+      //   const selectedItems = event.items;
+      //   console.log("Itens selecionados:", selectedItems);
+      // });
+
+      graph2d.on("timechanged", function (event) {
+        debugger;
+        console.log("Novo intervalo selecionado:", event);
+      });
+    </script>
+  </body>
+</html>

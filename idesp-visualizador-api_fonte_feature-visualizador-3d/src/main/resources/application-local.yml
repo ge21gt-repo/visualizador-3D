@@ -1,0 +1,48 @@
+# Profile só pra testes isolados na máquina do dev — nunca usado em
+# dev/stg/prod de verdade (esses continuam com Keycloak real, ver
+# application-dev.yml / WebSecurityComponent).
+server:
+  port: 8080
+  max-http-header-size: 65536
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${PGHOST}:${PGPORT}/${PGDATABASE}
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+    hikari:
+      connection-timeout: 20000
+      idle-timeout: 10000
+      maximum-pool-size: 8
+      max-lifetime: 1000
+      auto-commit: true
+      minimum-idle: 5
+  jpa:
+    hibernate:
+      generate-ddl: true
+      ddl-auto: update
+    properties:
+      jakarta:
+        persistence:
+          create-database-schemas: true
+      hibernate:
+        default_schema: public
+    show-sql: true
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  # sem issuer real de Keycloak pra validar JWT contra, então excluímos a
+  # auto-configuração do OAuth2 Resource Server inteira — sem isso o Spring
+  # tenta buscar o .well-known/openid-configuration na subida e trava/falha.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.OAuth2ResourceServerAutoConfiguration
+
+# valores fictícios só pra satisfazer os @Value do KeycloakAdminConfig (o bean
+# Keycloak não faz nenhuma chamada de rede na construção, só quando algum
+# código de fato invoca keycloak.realm(...).users()... — não acontece no
+# fluxo de upload/3D que estamos testando).
+keycloak:
+  auth-server-url: http://localhost:9999
+  realm: local
+  resource: local
+  credentials:
+    secret: local

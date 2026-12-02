@@ -1,0 +1,188 @@
+/* Inter é a fonte do SIMM. Carregada aqui para que o modal de instituições
+   fique tipograficamente idêntico ao do idesp-simm-front; a aplicação segue
+   usando a fonte padrão, pois a família é aplicada só no escopo do modal. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* width */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 10px;
+  background-color: --Secondary-25;
+}
+
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 5px;
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+@layer base {
+  :root {
+    --Primary-50: #E6EFF4;
+    --Primary-100: #CFDFE8;
+    --Primary-600: #2D6986;
+    --Primary-700: #265770;
+    --Accent-300: #ED5B5B;
+    --Neutral-25: #fcfcfd;
+    --Neutral-50: #F6F7F9;
+    --Neutral-200: #E4E7EC;
+    --Neutral-500: #6A7790;
+    --Neutral-600: #4B5971;
+    --Neutral-700: #39465B;
+    --Neutral-900: #101828;
+    --Secondary-25: #F7F6F3;
+    --Secondary-50: #E9E6DD;
+    --Secondary-600: #8A8066;
+    --Secondary-700: #6F6752;
+    --Secondary-900: #3B372B;
+    --underline-red: #ED5B5B;
+
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 220 15% 49%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
+    --radius: 0.5rem;
+
+    --primary-iubi: #486bb0;
+  }
+
+  .dark {
+    --Primary-50: #2D3A45;
+    --Primary-100: #3A4A55;
+    --Primary-600: #1A2A35;
+    --Primary-700: #16232C;
+    --Accent-300: #D43F3F;
+    --Neutral-25: #262626;
+    --Neutral-50: #333333;
+    --Neutral-200: #444444;
+    --Neutral-500: #555555;
+    --Neutral-600: #666666;
+    --Neutral-700: #777777;
+    --Neutral-900: #000000;
+    --Secondary-25: #2C2C2C;
+    --Secondary-50: #3C3C3C;
+    --Secondary-600: #4C4C4C;
+    --Secondary-700: #5C5C5C;
+    --Secondary-900: #1C1C1C;
+    --underline-red: #D43F3F;
+
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 212.7 26.8% 83.9;
+  }
+}
+
+/* Apply common styles for all input types */
+input[type="week"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  background: transparent;
+  bottom: 0;
+  color: transparent;
+  cursor: pointer;
+  height: auto;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: auto;
+}
+
+/* Add specific positioning for month, time, and datetime-local */
+input[type="month"],
+input[type="time"],
+input[type="week"],
+input[type="datetime-local"] {
+  position: relative;
+}
+
+.PDFViewer {
+
+  overflow-x: auto;
+
+}
+
+.PDFViewer__container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+}
+
+.PDFViewer__container__load {
+  color: gray;
+}
+
+.PDFViewer__container__document {
+  margin: 0;
+}
+
+.PDFViewer__container__document .react-pdf__Document {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.PDFViewer__container__document .react-pdf__Page {
+  max-width: calc(100%);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+  margin: 1rem 0;
+}
+
+.PDFViewer__container__document .react-pdf__Page canvas {
+  max-width: 100%;
+  height: auto !important;
+}
+
+.PDFViewer__container__document .react-pdf__message {
+  padding: 20px;
+  color: gray;
+}

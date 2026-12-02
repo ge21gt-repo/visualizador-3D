@@ -1,0 +1,32 @@
+.ant-modal-mask {
+  background: transparent !important;
+}
+
+.ant-select-outlined.ant-select-focused .ant-select-selector {
+  border-color: #8a8066 !important;
+  box-shadow: #8a8066 !important;
+}
+
+.ant-select-outlined.ant-select:hover .ant-select-selector {
+  border-color: #8a8066 !important;
+  box-shadow: #8a8066 !important;
+}
+
+.ant-input:hover {
+  border-color: #8a8066 !important;
+  box-shadow: #8a8066 !important;
+}
+
+.ant-btn:hover {
+  border-color: #8a8066 !important;
+  box-shadow: #8a8066 !important;
+}
+
+.ant-btn.cardBtn {
+  background-color: #e9e6dd;
+}
+
+.ant-btn.cardBtn:hover {
+  background-color: #e9e6dd !important;
+  color: #3b372b !important;
+}

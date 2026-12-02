@@ -1,0 +1,49 @@
+version: '3.7'
+
+# Nome de projeto explícito — sem isso o Compose usaria o nome da pasta
+# ("idesp-visualizador-api", igual na v10) e as duas stacks brigariam pela
+# mesma rede/nomes padrão do Compose.
+name: idesp-v11
+
+services:
+  postgresformulario:
+    container_name: postgresformulario-v11
+    image: postgis/postgis:16-master
+    environment:
+      POSTGRES_DB: ${PGDATABASE}
+      POSTGRES_USER: ${PGUSER}
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+    ports:
+      - ${PGPORT}:5432
+  visualizador-mapa:
+    container_name: idesp-visualizador-back-v11
+    depends_on:
+      - postgresformulario
+    image: ge21docker/idesp-visualizador-back-v11
+    build: .
+    ports:
+      - ${APPORT}:8080
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://${PGHOST}:5432/${PGDATABASE}
+      - TILES_STORAGE_PATH=/data/tiles
+    volumes:
+      # Só leitura — quem escreve aqui é o pipeline batch
+      # (tools/terrain-pipeline), rodado fora deste compose.
+      - ${TILES_HOST_PATH}:/data/tiles:ro
+    env_file:
+      - .env
+  # Servidor de tiles para COG (26/10). Lê os .tif de tiles-data/cog e entrega
+  # z/x/y em PNG, no mesmo formato da pirâmide estática de /tiles/imagery-jundiai:
+  # o front só troca a URL da base. O que a máscara do COG marca como vazio sai
+  # transparente. Imagem oficial da Development Seed, versão fixa.
+  titiler:
+    container_name: idesp-titiler-v11
+    image: ghcr.io/developmentseed/titiler:2.4.0
+    ports:
+      - ${TITILER_PORT}:80
+    environment:
+      # O Cesium pede dezenas de tiles de uma vez; com 1 processo (o padrão da
+      # imagem) eles fazem fila.
+      - WEB_CONCURRENCY=4
+    volumes:
+      - ${TILES_HOST_PATH}:/data/tiles:ro

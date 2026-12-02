@@ -1,0 +1,6 @@
+.italic-placeholder::placeholder {
+  font-style: italic;
+}
+.ant-drawer-mask {
+  background: transparent !important;
+}

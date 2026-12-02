@@ -1,0 +1,4 @@
+.SelectTrigger {
+    border: 1px solid hsl(var(--input));
+    z-index: 9999;
+}
