@@ -31,6 +31,17 @@ export const CesiumToggle = () => {
         ]);
     }
 
+    // Ao entrar no 3D, todas as pastas do painel Camadas começam fechadas
+    // (09/12, Renato). Só no clique do globo: dentro do 3D elas abrem normalmente.
+    if (!type.isCesium) {
+      const pastas = form.getValues("folders");
+      if (Array.isArray(pastas))
+        form.setValue(
+          "folders",
+          pastas.map((pasta: any) => ({ ...pasta, open: false }))
+        );
+    }
+
     form.setValue(MAP_TYPE_KEY, value);
   };
 

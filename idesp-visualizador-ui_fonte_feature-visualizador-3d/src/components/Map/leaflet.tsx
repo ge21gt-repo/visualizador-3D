@@ -154,7 +154,10 @@ export const useRelevo = create<{
   nuvem: boolean;
   trocando: boolean;
   erro: string | null;
-}>(() => ({ relevo: "mds", sombreado: false, nuvem: false, trocando: false, erro: null }));
+  // 09/12 (Renato): o 3D abre em "Plano" (relevo null, globo liso). O usuário escolhe
+  // MDT, MDS ou Nuvem + MDT no menu "Parâmetros de Relevo" do painel Camadas; a escolha
+  // continua valendo ao voltar do 2D, até recarregar a página.
+}>(() => ({ relevo: null, sombreado: false, nuvem: false, trocando: false, erro: null }));
 
 // ---- Nuvem de pontos (3D Tiles .pnts), 26/11 ------------------------------------
 // Gerada dos .laz do IGC por ferramentas_nuvem/construir_nuvem.mjs (PDAL do QGIS +
