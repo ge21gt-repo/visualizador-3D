@@ -19,19 +19,49 @@ Visão completa do projeto (funcionalidades, dados, arquitetura, limitações):
 | `ferramentas_1/` | Scripts de apoio: COG, conferência de relevo, edificações |
 | `docs/` | Documentação |
 
-## Pré-requisitos
+## Duas formas de rodar
 
-- Docker Desktop
-- Node.js + Yarn
-- A pasta de dados `tiles-data/` (não está no git; pedir à equipe)
+Os dados do 3D (relevo, nuvem de pontos, construções e sombreados) podem vir
+de dois lugares. O código é o mesmo; muda só o arquivo de configuração do front.
+
+| | A. Dados na nuvem (AWS) | B. Tudo local |
+|---|---|---|
+| O que roda na máquina | Só o frontend | Frontend + backend no Docker |
+| Precisa de | Node.js + Yarn e os **endereços da AWS** (pedir à equipe) | Node.js + Yarn, Docker Desktop e a pasta `tiles-data/` (~8 GB, pedir à equipe) |
+| Envio de camadas 3D pelo Catálogo | Não funciona (precisa do backend) | Funciona |
+
+Nas duas, o frontend também precisa das chaves do Google e do Cesium
+(`VITE_GOOGLE_API_KEY` e `VITE_CESIUM_KEY`), que não ficam no git: pedir à equipe.
 
 ## Como rodar
+
+### A. Só o frontend, com os dados na AWS
+
+1. Na pasta do front, copie `env.example` para `.env.development.local` e
+   preencha as chaves e os endereços da AWS que a equipe passar:
+   ```
+   VITE_TERRAIN_URL=...        # relevo MDS
+   VITE_TERRAIN_MDT_URL=...    # relevo MDT
+   VITE_NUVEM_URL=...          # nuvem de pontos (termina em tileset.json)
+   VITE_EDIFICACOES_URL=...    # construções (termina em .geojson)
+   VITE_SOMBREADO_MDS_URL=...  # MDS sombreado ({z}/{x}/{y}.png)
+   VITE_SOMBREADO_MDT_URL=...  # MDT sombreado ({z}/{x}/{y}.png)
+   ```
+   Os endereços têm um trecho de acesso: **nunca** colocar no código nem no git.
+2. Rode o front (porta 5183):
+   ```
+   yarn install
+   yarn dev --port 5183 --strictPort
+   ```
+
+### B. Tudo local, com backend no Docker
 
 1. **Variáveis de ambiente**
    - Backend: copie `env.example` para `.env` e ajuste `TILES_HOST_PATH`
      (caminho da pasta `tiles-data`, com barra `/`) e a senha do banco.
-   - Frontend: copie `env.example` para `.env.development.local` e
-     preencha o necessário (para rodar local, `VITE_CONTEXT_URL=http://localhost:8096`).
+   - Frontend: copie `env.example` para `.env.development.local`, preencha as
+     chaves e use `VITE_CONTEXT_URL=http://localhost:8096`. Deixe **sem** as
+     variáveis da AWS: sem elas, os dados vêm do backend.
 2. **Backend, banco e TiTiler** (portas 8096 e 8097), na pasta do backend:
    ```
    docker compose up -d
@@ -41,15 +71,23 @@ Visão completa do projeto (funcionalidades, dados, arquitetura, limitações):
    yarn install
    yarn dev --port 5183 --strictPort
    ```
-4. Abra `http://localhost:5183/mapas3d/`, clique no **globo** da barra lateral
-   e use o painel **Camadas** (aba **Base 3D** e pasta **"3D — Jundiaí"**).
 
 Mudou código Java? Gere o jar antes de reconstruir a imagem
 (`mvnw -DskipTests package` e depois `docker compose up -d --build`):
 a imagem só copia o jar pronto.
 
+### Depois de abrir
+
+Abra `http://localhost:5183/mapas3d/` e clique no **globo** da barra lateral.
+No painel **Camadas**:
+
+- **Relevo** → menu **Parâmetros de Relevo**: 2D (Sem Relevo), MDT, MDS ou
+  Nuvem de Pontos + MDT;
+- pasta **"3D — Jundiaí"**: construções, potencial construtivo, ortofoto e
+  relevo sombreado (MDS e MDT).
+
 ## O que não vai para o repositório
 
 - **Dados** (`tiles-data/`, rasters, LAZ, tiles): grandes demais para o git.
-- **`.env`** de qualquer parte: têm senhas e chaves. Use os `env.example`.
+- **`.env`** de qualquer parte: têm senhas, chaves e os endereços da AWS. Use os `env.example`.
 - `node_modules/`, `dist/`, `target/`: gerados no build.
