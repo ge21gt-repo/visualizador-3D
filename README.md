@@ -30,15 +30,18 @@ de dois lugares. O código é o mesmo; muda só o arquivo de configuração do f
 | Precisa de | Node.js + Yarn e os **endereços da AWS** (pedir à equipe) | Node.js + Yarn, Docker Desktop e a pasta `tiles-data/` (~8 GB, pedir à equipe) |
 | Envio de camadas 3D pelo Catálogo | Não funciona (precisa do backend) | Funciona |
 
-Nas duas, o frontend também precisa das chaves do Google e do Cesium
-(`VITE_GOOGLE_API_KEY` e `VITE_CESIUM_KEY`), que não ficam no git: pedir à equipe.
+**Chaves:** o CesiumJS não precisa de chave — o projeto não usa o Cesium ion, então
+`VITE_CESIUM_KEY` pode ficar vazia. A chave do Google (`VITE_GOOGLE_API_KEY`) é
+**opcional**: serve só para a busca por endereço; sem ela, o resto do mapa funciona
+normalmente. Ela não fica no git: pedir à equipe.
 
 ## Como rodar
 
 ### A. Só o frontend, com os dados na AWS
 
 1. Na pasta do front, copie `env.example` para `.env.development.local` e
-   preencha as chaves e os endereços da AWS que a equipe passar:
+   preencha os endereços da AWS que a equipe passar (e, se quiser a busca por
+   endereço, a chave do Google):
    ```
    VITE_TERRAIN_URL=...        # relevo MDS
    VITE_TERRAIN_MDT_URL=...    # relevo MDT
@@ -59,8 +62,8 @@ Nas duas, o frontend também precisa das chaves do Google e do Cesium
 1. **Variáveis de ambiente**
    - Backend: copie `env.example` para `.env` e ajuste `TILES_HOST_PATH`
      (caminho da pasta `tiles-data`, com barra `/`) e a senha do banco.
-   - Frontend: copie `env.example` para `.env.development.local`, preencha as
-     chaves e use `VITE_CONTEXT_URL=http://localhost:8096`. Deixe **sem** as
+   - Frontend: copie `env.example` para `.env.development.local` e use
+     `VITE_CONTEXT_URL=http://localhost:8096` (chave do Google opcional). Deixe **sem** as
      variáveis da AWS: sem elas, os dados vêm do backend.
 2. **Backend, banco e TiTiler** (portas 8096 e 8097), na pasta do backend:
    ```

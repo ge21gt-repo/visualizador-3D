@@ -97,7 +97,13 @@ import { baseType } from "../../service/mock/context-map";
 import { TMSTileLayer } from "./feature-group/tms";
 import { ModalLongitugionalProfile } from "../ui/side-bar/actions/logintudional-profile";
 
-Cesium.Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_KEY ?? "";
+// AVISO: este projeto NÃO usa o Cesium ion (serviço pago de dados da Cesium).
+// O CesiumJS em si não precisa de chave: relevo, nuvem, construções e imagens vêm
+// da AWS / do backend próprio, e o Viewer é criado com baseLayer: false.
+// Medido em 10/12: com a chave preenchida, zero pedidos aos servidores da Cesium.
+// Por isso a linha abaixo, herdada do código original, fica desligada e a variável
+// VITE_CESIUM_KEY não é mais necessária. Só religar se algum dado do ion for usado.
+// Cesium.Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_KEY ?? "";
 // CESIUM_BASE_URL agora é definido pelo vite-plugin-cesium (vite.config.ts),
 // que copia os assets pra dist/cesium e funciona em dev e em build.
 
