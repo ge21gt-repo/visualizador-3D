@@ -379,7 +379,13 @@ export class ContextMapService {
     if (service.type === "3d") return null;
     // "xyz": tiles z/x/y prontos (ex.: a ortofoto COG pelo TiTiler) — também
     // não tem GetCapabilities; o XYZTileLayer usa só o service.url.
-    if (service.type === "xyz") return null;
+    // Camada vinculada a um relevo (sombreado MDS/MDT, 10/12): antes de aparecer no
+    // painel, baixa UM quadradinho da região da estação. Se falhar, o erro esconde o
+    // item, como uma camada WMS cujo servidor não responde (decisão do Renato).
+    if (service.type === "xyz") {
+      if ((service as any).relevo) await testarQuadradinho(service.url);
+      return null;
+    }
     let response;
     if (service.type === "annotations" || service.type === "dialogs") {
       if (!kc.isAuthenticaded) throw new Error("Usuário não autenticado para acessar " + service.type);
@@ -400,6 +406,23 @@ export class ContextMapService {
     }
     return response;
   }
+}
+
+// Quadradinho z15 que contém a Estação Jundiaí (lon −46,87239 / lat −23,19521): fica
+// dentro das áreas do MDS e do MDT. Numeração XYZ do Web Mercator, como no Google/OSM.
+async function testarQuadradinho(modelo: string) {
+  const z = 15;
+  const lon = -46.87239;
+  const lat = (-23.19521 * Math.PI) / 180;
+  const n = 2 ** z;
+  const x = Math.floor(((lon + 180) / 360) * n);
+  const y = Math.floor(((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2) * n);
+  const url = modelo
+    .replace("{z}", String(z))
+    .replace("{x}", String(x))
+    .replace("{y}", String(y));
+  const resposta = await fetch(url);
+  if (!resposta.ok) throw new Error(`Camada indisponível (${resposta.status}): ${url}`);
 }
 
 export function GetContextInfo({

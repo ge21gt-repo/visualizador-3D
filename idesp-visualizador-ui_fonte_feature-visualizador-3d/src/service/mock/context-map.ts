@@ -210,8 +210,35 @@ export function makeLayer(service: any) {
   if (service.type === "annotations") return makeAnnotatinLayer(service);
   if (service.type === "dialogs") return makeDialogLayer(service);
   if (service.type === "3d") return makeThreeDLayer(service);
+  if (service.type === "xyz") return makeXyzLayer(service);
   return makeLayerDefault(service);
 }
+
+// Camada de quadradinhos prontos {z}/{x}/{y}.png (tipo "XYZ (AWS)" da janela
+// Adicionar Camada, 10/12): não tem servidor de mapas nem GetCapabilities, então
+// nome e URL vêm do próprio formulário. `relevo` ("mds" | "mdt"), quando presente,
+// vincula a camada a um relevo do 3D: ao ligá-la, o relevo troca para ele
+// (ver FolderItem). Começa desligada, como as outras camadas da pasta 3D.
+export const makeXyzLayer = (service: any) => {
+  const relevo = service.relevo === "mds" || service.relevo === "mdt" ? service.relevo : undefined;
+  return {
+    visibility: "VisibleIcon",
+    tileLayer: "XYZTileLayer",
+    service: {
+      ...service,
+      type: "xyz",
+      title: service.name || service.title,
+      relevo
+    },
+    options: {
+      opacity: 100,
+      visible: false,
+      itemProperties: { open: false },
+      actions: []
+    },
+    folderItem: "FolderItem"
+  };
+};
 
 // Edificações 3D (GeoJSON com altura, gerado pelo upload em
 // api/upload/layer3d) — só existe/renderiza em modo Cesium, ver
@@ -342,6 +369,47 @@ function makeCamadaOrtofoto() {
 
 export const camadaOrtofoto = makeCamadaOrtofoto();
 
+// Relevo sombreado (hillshade) do MDS e do MDT, 10/12 (Renato): quadradinhos XYZ
+// prontos, gerados por arquivos para aws/hillshade/gerar_sombreado.ps1 e publicados
+// na AWS. As URLs vêm SÓ do ambiente (VITE_SOMBREADO_MDS_URL / _MDT_URL, nos .env,
+// fora do git): o endereço tem um trecho de acesso e o repositório da GE21 é público.
+// Sem a variável, o item não existe. Ao ligar, o relevo do 3D troca para o mesmo
+// modelo (service.relevo). `limites` e os zooms evitam pedir imagens onde não há
+// dado (a AWS responde 403 fora da área); são as áreas de AREA_DO_RELEVO (leaflet.tsx).
+function makeCamadaSombreado(
+  relevo: "mds" | "mdt",
+  url: string | undefined,
+  limites: [number, number, number, number],
+  zoomMax: number
+) {
+  if (!url) return null;
+  const nome = relevo === "mds" ? "MDS sombreado — Jundiaí" : "MDT sombreado — Jundiaí";
+  return makeXyzLayer({
+    type: "xyz",
+    id: `sombreado-${relevo}-jundiai`,
+    name: nome,
+    url,
+    relevo,
+    limites,
+    zoomMin: 8,
+    zoomMax
+  });
+}
+
+export const camadaSombreadoMds = makeCamadaSombreado(
+  "mds",
+  import.meta.env.VITE_SOMBREADO_MDS_URL,
+  [-47.0681, -23.3569, -46.7463, -23.0382],
+  17
+);
+
+export const camadaSombreadoMdt = makeCamadaSombreado(
+  "mdt",
+  import.meta.env.VITE_SOMBREADO_MDT_URL,
+  [-46.9, -23.222, -46.845, -23.168],
+  18
+);
+
 // Hidrografia do IGC (trechos de drenagem de 2010 e 2024), indicada pela Ana em
 // 09/11. O DataGEO só oferece esse dado por WMS: lá o WFS está desligado, por
 // isso o vetor não pode ser baixado. A capabilities pedida é a da própria
@@ -384,7 +452,10 @@ export const pasta3D = {
     potencialCaBasicoJundiai,
     potencialCaMaximoJundiai,
     camadaHidrografia,
-    camadaOrtofoto
+    camadaOrtofoto,
+    // Abaixo da ortofoto, como pedido em 01/12. Só entram com a URL no ambiente.
+    ...(camadaSombreadoMds ? [camadaSombreadoMds] : []),
+    ...(camadaSombreadoMdt ? [camadaSombreadoMdt] : [])
   ]
 };
 

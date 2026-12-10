@@ -49,8 +49,12 @@ function AddLayerForm({ form }: any) {
   const type = form.watch("type");
 
   const needID = ["drawer-ge-wfs", "csw"].includes(type);
-  const needName = ["annotations", "dialogs"].includes(type);
+  const needName = ["annotations", "dialogs", "xyz"].includes(type);
   const needLayerName = ["ows"].includes(type);
+  // "XYZ (AWS)", 10/12: quadradinhos prontos {z}/{x}/{y}.png num armazenamento comum
+  // (ex.: o relevo sombreado na AWS), sem servidor de mapas. "Relevo vinculado" faz a
+  // camada trocar o relevo do 3D ao ser ligada.
+  const needRelevo = type === "xyz";
 
   return (
     <form className="flex flex-col gap-2">
@@ -78,6 +82,7 @@ function AddLayerForm({ form }: any) {
                   <SelectItem value="drawer-ge-wfs">
                     SIMM Drawer Service
                   </SelectItem>
+                  <SelectItem value="xyz">XYZ (AWS)</SelectItem>
                 </SelectContent>
               </Select>
             </FormControl>
@@ -139,6 +144,35 @@ function AddLayerForm({ form }: any) {
                     <FaPaste className="absolute right-3 top-3 cursor-pointer text-Primary-50 hover:text-Primary-100" />
                   }
                 />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
+      {needRelevo && (
+        <FormField
+          control={form.control}
+          name="relevo"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Relevo vinculado</FormLabel>
+              <FormControl>
+                <Select
+                  value={field.value || "nenhum"}
+                  onValueChange={(value: string) =>
+                    form.setValue("relevo", value === "nenhum" ? undefined : value)
+                  }
+                >
+                  <SelectTrigger className={cn("cursor-pointer")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent style={{ zIndex: 9996 }}>
+                    <SelectItem value="nenhum">Nenhum</SelectItem>
+                    <SelectItem value="mds">MDS</SelectItem>
+                    <SelectItem value="mdt">MDT</SelectItem>
+                  </SelectContent>
+                </Select>
               </FormControl>
               <FormMessage />
             </FormItem>

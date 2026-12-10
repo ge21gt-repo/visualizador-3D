@@ -4,8 +4,8 @@ import { Render } from "../../../../utils/render-components";
 import { Dropdown, Tooltip } from "antd";
 import { get, useFormContext } from "react-hook-form";
 import { ItemType } from "antd/es/menu/interface";
-import { PropsWithChildren, useEffect, useMemo, useState } from "react";
-import { useRelevo } from "../../../Map/leaflet";
+import { PropsWithChildren, useEffect, useMemo, useRef, useState } from "react";
+import { trocarRelevo, useMapType, useRelevo, useViewer3D } from "../../../Map/leaflet";
 import { cn, uriBuilderByLocation } from "../../../../utils/cn";
 import { useLayer } from "./hook";
 import { useAddLayerModal } from "../../../ui/dialog/triggers/add-layer";
@@ -182,6 +182,30 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
     if (item?.visible) form.setValue(key, { ...item, visible: false });
   }, [travadoNoMds, keyItem, form]);
 
+  // Camada vinculada a um relevo (sombreado MDS/MDT, 10/12): no 3D, ligá-la troca o
+  // relevo para o mesmo modelo, e o menu "Parâmetros de Relevo" acompanha. Se depois
+  // o relevo mudar (pelo menu ou por outro sombreado), ela se desliga, para a sombra
+  // nunca ficar sobre o relevo errado. Ligada no 2D, o relevo troca ao entrar no 3D.
+  const relevoVinculado: "mds" | "mdt" | undefined = props?.service?.relevo;
+  const { isCesium } = useMapType();
+  const viewer = useViewer3D((estado) => estado.viewer);
+  const trocandoRelevo = useRelevo((estado) => estado.trocando);
+  const visivel = !!props?.options?.visible;
+  const viewerVisto = useRef<unknown>(null);
+  useEffect(() => {
+    if (!relevoVinculado || !isCesium || !viewer) return;
+    const acabouDeEntrar = viewerVisto.current !== viewer;
+    viewerVisto.current = viewer;
+    if (!visivel || trocandoRelevo || relevo === relevoVinculado) return;
+    if (acabouDeEntrar) {
+      void trocarRelevo(viewer, relevoVinculado, false, useRelevo.getState().nuvem);
+      return;
+    }
+    const key = keyItem + ".options";
+    const item = form.getValues(key);
+    if (item?.visible) form.setValue(key, { ...item, visible: false });
+  }, [relevoVinculado, isCesium, viewer, visivel, trocandoRelevo, relevo, keyItem, form]);
+
   const toggleVisible = () => {
     if (travadoNoMds) return;
     const key = keyItem + ".options";
@@ -190,6 +214,8 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
       ...item,
       visible: !item.visible,
     });
+    if (!item.visible && relevoVinculado && isCesium && viewer && relevo !== relevoVinculado)
+      void trocarRelevo(viewer, relevoVinculado, false, useRelevo.getState().nuvem);
   };
   const toggleProperties = () => {
     const key = keyItem + ".options.itemProperties";

@@ -29,17 +29,31 @@ function urlParaCesium(url: string) {
   return url ? url.replace(GOOGLE_CN, "https://www.google.com/") : url;
 }
 
-function TMSCesiumLayer(props: WMSTileLayerProps) {
+// Área e zooms com dado ([oeste, sul, leste, norte] em graus), quando a camada sabe
+// (sombreado MDS/MDT, 10/12). Fora disso o Cesium nem pede a imagem.
+type Alcance = {
+  limites?: [number, number, number, number];
+  zoomMin?: number;
+  zoomMax?: number;
+};
+
+function TMSCesiumLayer(props: WMSTileLayerProps & { alcance?: Alcance }) {
   const context = useCesiumContext();
-  // Só a URL recria a camada: ao depender de todas as props, qualquer atualização
-  // da tela baixava as imagens de novo.
+  const { limites, zoomMin, zoomMax } = props.alcance ?? {};
+  const chaveLimites = limites?.join(",");
+  // Só a URL (e o alcance) recria a camada: ao depender de todas as props, qualquer
+  // atualização da tela baixava as imagens de novo.
   const layer = useMemo(
     () =>
       new Cesium.UrlTemplateImageryProvider({
         url: urlParaCesium(props.url),
-        tilingScheme: new Cesium.WebMercatorTilingScheme()
+        tilingScheme: new Cesium.WebMercatorTilingScheme(),
+        ...(limites ? { rectangle: Cesium.Rectangle.fromDegrees(...limites) } : {}),
+        ...(zoomMin !== undefined ? { minimumLevel: zoomMin } : {}),
+        ...(zoomMax !== undefined ? { maximumLevel: zoomMax } : {})
       }),
-    [props.url]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [props.url, chaveLimites, zoomMin, zoomMax]
   );
 
   const img = useRef<Cesium.ImageryLayer>();
@@ -89,19 +103,27 @@ export function TMSTileLayer(props: WMSTileLayerProps) {
 // servidor, sem o proxy do IDESP, que fica fora da máquina do dev e não
 // alcança o TiTiler local.
 export function XYZTileLayer(
-  props: WMSTileLayerProps & { layer: { service: { url: string } } }
+  props: WMSTileLayerProps & { layer: { service: { url: string } & Alcance } }
 ) {
   const type = useMapType();
-  const url = props.layer.service.url;
+  const { url, limites, zoomMin, zoomMax } = props.layer.service;
 
-  if (type.isCesium) return <TMSCesiumLayer {...props} url={url} />;
+  if (type.isCesium)
+    return <TMSCesiumLayer {...props} url={url} alcance={{ limites, zoomMin, zoomMax }} />;
 
+  // No 2D: abaixo do zoom mínimo a camada some; acima do máximo, o Leaflet amplia a
+  // imagem do último nível em vez de pedir uma que não existe.
   return (
     <TileLayer
       url={url}
       opacity={props.opacity}
       zIndex={props.zIndex}
       maxZoom={props.maxZoom}
+      {...(limites
+        ? { bounds: [[limites[1], limites[0]], [limites[3], limites[2]]] as [[number, number], [number, number]] }
+        : {})}
+      {...(zoomMin !== undefined ? { minZoom: zoomMin } : {})}
+      {...(zoomMax !== undefined ? { maxNativeZoom: zoomMax } : {})}
     />
   );
 }
