@@ -11,7 +11,7 @@
     if (typeof define === 'function' && define.amd) {
         // AMD
         define(['leaflet'], factory);
-    } else if (typeof module !== 'undefined') {
+    } else if (typeof module !== 'undefined' && typeof require === 'function') {
         // Node/CommonJS
         module.exports = factory(require('leaflet'));
     } else {

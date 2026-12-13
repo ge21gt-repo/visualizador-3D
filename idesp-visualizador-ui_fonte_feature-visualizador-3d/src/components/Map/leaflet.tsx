@@ -195,7 +195,18 @@ async function aplicarNuvem(viewer: Cesium.Viewer, ligada: boolean) {
       tileset.pointCloudShading.attenuation = true;
       tileset.pointCloudShading.maximumAttenuation = 4;
       tileset.pointCloudShading.eyeDomeLighting = false;
-      tileset.maximumScreenSpaceError = 8;
+      // 13/12 (desempenho): 8 -> 12. Ainda bem denso (padrão do Cesium é 16), mas pede
+      // bem menos tiles .pnts por quadro. dynamicScreenSpaceError aliviam os tiles
+      // distantes (só afeta o que está longe da câmera); cullRequestsWhileMoving não
+      // baixa tiles que já saíram de vista enquanto a câmera se move; cacheBytes
+      // garante cache de tiles de 512 MB (evita rebaixar ao voltar para uma área).
+      tileset.maximumScreenSpaceError = 12;
+      tileset.dynamicScreenSpaceError = true;
+      tileset.dynamicScreenSpaceErrorDensity = 0.00278;
+      tileset.dynamicScreenSpaceErrorFactor = 4.0;
+      tileset.cullRequestsWhileMoving = true;
+      tileset.cacheBytes = 512 * 1024 * 1024;
+      tileset.maximumCacheOverflowBytes = 256 * 1024 * 1024;
       // Só dentro da área do MDT em malha (recorte 6×6 km da estação), que é o chão
       // da nuvem: fora dele o MDT cai para 0 m e a nuvem flutuaria. Margem de ~200 m
       // para longe do paredão da borda do MDT. inverse = recorta o que fica FORA.
@@ -382,8 +393,17 @@ function initCesium(
       // A camada de imagem de verdade quem monta é o CesiumBaseMap, a partir
       // do painel de camadas base.
       baseLayer: false,
-      creditContainer: "cesium-credit"
+      creditContainer: "cesium-credit",
+      // 13/12 (desempenho): só desenha quando algo muda (câmera, tiles chegando,
+      // entidades). Com a cena parada a GPU/CPU fica ociosa em vez de redesenhar a
+      // 60 fps. O Cesium pede novo quadro sozinho quando tiles/terreno/entidades mudam.
+      requestRenderMode: true
     });
+    // 13/12 (desempenho): cache de tiles do relevo 100 -> 200 (menos rebaixar ao
+    // navegar) e erro de tela do globo 2 -> 3 (menos tiles de relevo por quadro;
+    // diferença quase imperceptível).
+    viewer.scene.globe.tileCacheSize = 200;
+    viewer.scene.globe.maximumScreenSpaceError = 3;
 
     // Sombreamento pela posição do sol DESLIGADO (24/11, a pedido do Renato).
     // Com ele ligado, o mapa mudava de claridade ao trocar o relevo: o MDT tem
