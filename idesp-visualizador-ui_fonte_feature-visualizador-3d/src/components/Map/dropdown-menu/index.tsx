@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { MdOutlineSettings } from "react-icons/md";
 import { useCoordinateActions, useFocus } from "../../../store/coordinateStore";
-import { Tag } from "antd";
 
 export const MenuGraus = () => {
   const [showDropdown, setShowDropdown] = useState(false);
-  const { setDecimals, setDegrees, setInline, setUTM, setGoogle } =
+  const { setDecimals, setDegrees, setInline, setUTM } =
     useCoordinateActions();
 
   const focus = useFocus();
@@ -35,11 +34,6 @@ export const MenuGraus = () => {
     setInline(true);
   };
 
-  const handleGoogleInline = () => {
-    setShowDropdown(false);
-    setGoogle(true);
-  };
-
   const handleUTM = () => {
     setShowDropdown(false);
     setUTM(true);
@@ -56,16 +50,10 @@ export const MenuGraus = () => {
         <div className="absolute right-0 mt-2 w-64 origin-top-right overflow-visible rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
           <div className="py-1">
             <div
-              onClick={handleGoogleInline}
-              className="flex justify-between items-center cursor-pointer px-4 py-2 text-xs text-gray-700 hover:bg-gray-100"
-            >
-              BUSCA GOOGLE <Tag color="blue">Apenas Endereços</Tag>
-            </div>
-            <div
               onClick={handleInline}
               className="block cursor-pointer px-4 py-2 text-xs text-gray-700 hover:bg-gray-100"
             >
-              BUSCA RÁPIDA
+              ENDEREÇO, RUA OU MUNICÍPIO
             </div>
             <div
               onClick={handleDecimals}

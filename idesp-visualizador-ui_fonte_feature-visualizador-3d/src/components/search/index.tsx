@@ -15,23 +15,19 @@ import {
   useDecimals,
   useDegrees,
   useFocus,
-  useGoogle,
   useInline,
   useUtm,
 } from "../../store/coordinateStore";
 
 import { DmsInputs } from "./dmsInputs";
 import { LatLngInputs } from "./latLngInputs";
-import { InlineInput, InlineInputGoogle } from "./inlineInput";
+import { InlineInput } from "./inlineInput";
 import { Form } from "../ui/form";
 import { assemblyDms } from "./hook/useSearch/dms-search";
 import { assemblyLatLng } from "./hook/useSearch/latlng-search";
 import { UTMInputs } from "./utmInputs";
 import { assemblyUTM } from "./hook/useSearch/utm-search";
-import { APIProvider } from "@vis.gl/react-google-maps";
 import { FaMapMarkerAlt } from "react-icons/fa";
-
-const googleApiKey = import.meta.env.VITE_GOOGLE_API_KEY as string;
 
 const fields = [
   "search",
@@ -63,7 +59,6 @@ export function Search() {
   const degrees = useDegrees();
   const utm = useUtm();
   const inline = useInline();
-  const google = useGoogle();
   const target = parent.watch(STREET_SEARCH_FOCUS);
 
   const handleRemoveMarker = () => {
@@ -78,7 +73,8 @@ export function Search() {
   };
   const search = form.watch("search");
 
-  const { data } = useSearch(search);
+  const { data, isFetching, isError } = useSearch(search);
+  const buscou = !!search && search.trim().length >= 3;
 
   const histories = parent.watch(STREET_SEARCH_FOCUS_HISTORY);
   const setTarget = useCallback(
@@ -141,22 +137,12 @@ export function Search() {
     <div className="absolute left-24 top-2 flex  flex-col gap-2 rounded-lg max-lg:hidden">
       <div className="flex w-fit rounded-lg bg-background">
         <div className="flex w-full flex-col gap-2 p-1">
-          {google && (
-            <APIProvider
-              apiKey={googleApiKey}
-              solutionChannel="GMP_devsite_samples_v3_rgmautocomplete"
-            >
-              <InlineInputGoogle />
-            </APIProvider>
-          )}
-          {!google && (
-            <Form {...form}>
+          <Form {...form}>
               {inline && <InlineInput />}
               {decimals && <LatLngInputs />}
               {degrees && <DmsInputs />}
               {utm && <UTMInputs />}
-            </Form>
-          )}
+          </Form>
         </div>
         <div className="flex items-start justify-center gap-4 p-2">
           {focus && (
@@ -185,25 +171,39 @@ export function Search() {
         </div>
       </div>
 
-      {(data?.length || histories?.length) && (
+      {(buscou || data?.length || histories?.length) && (
         <div className={cn("flex", search || focus ? "" : "hidden")}>
           <div className="w-full rounded-lg bg-background p-4">
             {!!data?.length && (
               <div className="h-52 w-full overflow-auto">
-                {data?.map((s: any) => (
-                  <>
+                {data?.map((s: any, i: number) => (
+                  <div key={`res-${s.place_id ?? i}-${i}`}>
                     <p
                       className="cursor-pointer rounded-md p-2 hover:bg-Primary-50"
                       onClick={() => setTarget(s)}
                     >
+                      {s.rotulo && (
+                        <span className="mr-2 rounded bg-slate-100 px-1 text-xs text-slate-600">
+                          {s.rotulo}
+                        </span>
+                      )}
                       {s.display_name}
                     </p>
                     <hr className="my-2" />
-                  </>
+                  </div>
                 ))}
               </div>
             )}
 
+            {buscou && !data?.length && (
+              <p className="p-2 text-sm text-slate-500">
+                {isFetching
+                  ? "Buscando..."
+                  : isError
+                    ? "Não foi possível buscar agora. Tente de novo."
+                    : "Nenhum resultado em São Paulo. Tente outro nome."}
+              </p>
+            )}
             <hr />
             {!!histories?.length && (
               <div className="w-full">

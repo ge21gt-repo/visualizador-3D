@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useQuery } from "@tanstack/react-query";
 import { getLatLng } from "./latlng-search";
-import { getNominatimSearch } from "./nominatim-search";
+import { BUSCA_MIN_CARACTERES, getNominatimSearch } from "./nominatim-search";
 import { getDms } from "./dms-search";
 import { getUTM } from "./utm-search";
 
@@ -23,7 +23,9 @@ export function useSearch(search: string) {
   const query = useQuery({
     queryKey: ["search-street", search],
     queryFn: async () => await getSearch(search),
-    enabled: !!search
+    enabled: !!search && search.trim().length >= BUSCA_MIN_CARACTERES,
+    staleTime: 5 * 60 * 1000,
+    retry: 1
   });
 
   return query;
