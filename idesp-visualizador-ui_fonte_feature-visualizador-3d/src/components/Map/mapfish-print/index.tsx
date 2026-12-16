@@ -72,21 +72,11 @@ function HistoryComponent() {
   );
 }
 
-import { pdfjs, Document, Page } from "react-pdf";
-import { useState } from "react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
-
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.js",
-  import.meta.url
-).toString();
+import { lazy, Suspense } from "react";
+// Leitor de PDF (react-pdf/pdfjs ~340 KB) so baixa quando abre um relatorio
+const PdfDocument = lazy(() => import("./pdf-document"));
 
 function ViewerModal() {
-  const [numPages, setNumPages] = useState<number>();
-  function onDocumentLoadSuccess({ numPages: nextNumPages }: PDFDocumentProxy) {
-    setNumPages(nextNumPages);
-  }
-
   const { closeReport, reportUrl } = useReport();
   if (!reportUrl) return null;
   return (
@@ -104,11 +94,9 @@ function ViewerModal() {
     >
       <DownloadBtn />
       <div className="flex flex-col w-fit gap-2 items-start">
-        <Document file={reportUrl} onLoadSuccess={onDocumentLoadSuccess}>
-          {Array.from(new Array(numPages), (_, index) => (
-            <Page key={`page_${index + 1}`} pageNumber={index + 1} />
-          ))}
-        </Document>
+        <Suspense fallback={null}>
+          <PdfDocument file={reportUrl} />
+        </Suspense>
       </div>
     </Modal>
   );

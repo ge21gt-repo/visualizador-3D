@@ -9,7 +9,9 @@ import { Label } from "../../../../../ui/label";
 import { Annotations, FORM_ANNOTATIONS_BASE_KEY } from "..";
 import { usePainel } from "../../../../hook";
 import { IconsSelector } from "./icons-selector";
-import ReactQuill from "react-quill";
+import { lazy as lazyQuill, Suspense as SuspenseQuill } from "react";
+// Quill carregado sob demanda (fora do bundle inicial)
+const ReactQuill = lazyQuill(() => import("react-quill"));
 import "react-quill/dist/quill.snow.css";
 import {
   CreateSaveAnnotation,
@@ -223,7 +225,7 @@ export function Annotation() {
       <Label>Descrição</Label>
       <Controller
         render={({ field }) => (
-          <ReactQuill
+          <SuspenseQuill fallback={null}><ReactQuill
             {...field}
             readOnly={!canEdit}
             placeholder="Descreva um pouco das atividades exercidas"
@@ -243,7 +245,7 @@ export function Annotation() {
                 ["clean"]
               ]
             }}
-          />
+          /></SuspenseQuill>
         )}
         rules={{ required: true }}
         control={form.control}

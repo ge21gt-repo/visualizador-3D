@@ -9,7 +9,9 @@ import { Label } from "../../../../../ui/label";
 import { Dialogs, FORM_DIALOGS_BASE_KEY } from "..";
 import { usePainel } from "../../../../hook";
 import { IconsSelecto } from "./icons-selector";
-import ReactQuill from "react-quill";
+import { lazy as lazyQuill, Suspense as SuspenseQuill } from "react";
+// Quill carregado sob demanda (fora do bundle inicial)
+const ReactQuill = lazyQuill(() => import("react-quill"));
 import "react-quill/dist/quill.snow.css";
 import { useQueryVariables } from "../../../../../../service/annotations/index.service";
 import { useCallback, useEffect, useState } from "react";
@@ -298,7 +300,7 @@ export function Dialog() {
       <Label>Descrição</Label>
       <Controller
         render={({ field }) => (
-          <ReactQuill
+          <SuspenseQuill fallback={null}><ReactQuill
             {...field}
             placeholder="Descreva um pouco das atividades exercidas"
             theme="snow"
@@ -317,7 +319,7 @@ export function Dialog() {
                 ["clean"],
               ],
             }}
-          />
+          /></SuspenseQuill>
         )}
         rules={{ required: true }}
         control={form.control}

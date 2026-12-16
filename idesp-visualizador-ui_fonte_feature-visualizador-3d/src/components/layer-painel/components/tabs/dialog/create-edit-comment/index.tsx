@@ -10,7 +10,9 @@ import { Controller, useForm, useFormContext } from "react-hook-form";
 import { Comment } from "../comment";
 import { useState } from "react";
 import { Label } from "../../../../../ui/label";
-import ReactQuill from "react-quill";
+import { lazy as lazyQuill, Suspense as SuspenseQuill } from "react";
+// Quill carregado sob demanda (fora do bundle inicial)
+const ReactQuill = lazyQuill(() => import("react-quill"));
 import { Input } from "../../../../../ui/input";
 import { toast } from "../../../../../ui/toast/use-toast";
 import L from "leaflet";
@@ -193,7 +195,7 @@ export const DialogComment = ({
           <Label>Comentário</Label>
           <Controller
             render={({ field }) => (
-              <ReactQuill
+              <SuspenseQuill fallback={null}><ReactQuill
                 {...field}
                 placeholder="Descreva um pouco das atividades exercidas"
                 theme="snow"
@@ -212,7 +214,7 @@ export const DialogComment = ({
                     ["clean"],
                   ],
                 }}
-              />
+              /></SuspenseQuill>
             )}
             rules={{ required: true }}
             control={control}

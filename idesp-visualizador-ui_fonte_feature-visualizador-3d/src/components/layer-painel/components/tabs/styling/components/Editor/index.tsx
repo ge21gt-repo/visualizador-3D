@@ -4,9 +4,10 @@ import { MdOutlinePolyline } from "react-icons/md";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 import { EDIT_STYLE } from "../../constants/steps";
 
-import CodeEditor from "@uiw/react-textarea-code-editor";
+// Editor de codigo carregado sob demanda (refractor/prism ~800 KB fora do bundle inicial)
+const CodeEditor = lazy(() => import("@uiw/react-textarea-code-editor"));
 import { OPTIONS } from "../../constants/styles";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { StylingService } from "../../service/service";
 import { useLayer } from "../../../../folder/hook";
 import { SldComponentEditor } from "./SldComponentEditor";
@@ -201,6 +202,7 @@ export function EditStyle() {
             name={`${stylingId}.options.currentSld`}
             control={control}
             render={({ field }) => (
+              <Suspense fallback={null}>
               <CodeEditor
                 {...field}
                 language="xml"
@@ -211,6 +213,7 @@ export function EditStyle() {
                     "ui-monospace,SFMono-Regular,SF Mono,Consolas,Liberation Mono,Menlo,monospace"
                 }}
               />
+              </Suspense>
             )}
           />
         ) : (

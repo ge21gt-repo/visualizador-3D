@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Image, Slider, Button } from "antd";
 import { ExpandOutlined } from "@ant-design/icons";
 import { uriBuilder } from "../../../../utils/cn";
 import { ContextMapService } from "../../../../service/context-map";
 import { useFormContext } from "react-hook-form";
 import { useModal } from "../modal/modal-context";
-import ReactJson from "react-json-view";
+const ReactJson = lazy(() => import("react-json-view"));
 import moment from "moment";
 import { PROXY_URL, isIdespUrl } from "../../../../service/api";
 import { useKc } from "../../../../service/auth/useKc";
@@ -132,12 +132,14 @@ export function WfsItemProperties({ record }: any) {
   return (
     <div className="flex w-full flex-col items-start justify-between gap-2 ps-4">
       <div className="flex w-full items-center gap-2 pe-4 text-Primary-700">
+        <Suspense fallback={null}>
         <ReactJson
           src={record}
           name="record"
           collapsed={1}
           enableClipboard={false}
         />
+        </Suspense>
       </div>
     </div>
   );
