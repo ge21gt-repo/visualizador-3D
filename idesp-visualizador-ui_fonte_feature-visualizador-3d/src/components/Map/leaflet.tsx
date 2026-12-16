@@ -35,6 +35,7 @@ import { PolylineMeasureControl } from "./polyline-measure-control";
 import { useDrawActive, usePolylineActive } from "../../store/mapContextStore";
 import { MapfishPrint } from "./mapfish-print";
 import { Share } from "./share";
+import { BarraCarregamentoNuvem, observarNuvem, useProgressoNuvem } from "./nuvem-progresso";
 import { MeasureControl } from "./measure-control";
 import { ReactDraw } from "./react-draw-control";
 
@@ -184,6 +185,8 @@ async function aplicarNuvem(viewer: Cesium.Viewer, ligada: boolean) {
   let promessa = nuvensCarregadas.get(viewer);
   if (!promessa) {
     if (!ligada) return; // nunca foi ligada: nada a esconder, e não baixa à toa
+    // Primeira vez: o tileset.json e os primeiros pedaços ainda vão chegar.
+    useProgressoNuvem.setState({ visivel: true, carregados: 0, pendentes: 0 });
     promessa = Cesium.Cesium3DTileset.fromUrl(ENDERECO_NUVEM).then((tileset) => {
       // Atenuação: ponto maior quando a câmera está perto, para não abrir buracos.
       // maximumAttenuation: teto do tamanho do ponto em pixels. Sem ele o Cesium usa
@@ -223,6 +226,7 @@ async function aplicarNuvem(viewer: Cesium.Viewer, ligada: boolean) {
         inverse: true
       });
       if (!viewer.isDestroyed()) viewer.scene.primitives.add(tileset);
+      observarNuvem(tileset); // barra de carregamento da nuvem (16/12)
       return tileset;
     });
     nuvensCarregadas.set(viewer, promessa);
@@ -230,6 +234,10 @@ async function aplicarNuvem(viewer: Cesium.Viewer, ligada: boolean) {
   }
   const tileset = await promessa;
   if (!viewer.isDestroyed()) tileset.show = ligada;
+  // Barra de carregamento: aparece ao ligar a nuvem, some ao desligar.
+  const barra = tileset as any;
+  if (ligada) barra.__mostrarProgressoNuvem?.();
+  else barra.__esconderProgressoNuvem?.();
 }
 
 // ---- Relevo sombreado (hillshade), 24/11 ----------------------------------------
@@ -624,6 +632,7 @@ export function CesiumPreview() {
         <CesiumBaseMap />
         <CustomFeatureGroup />
         <span id="cesium-credit" className="hidden" />
+        <BarraCarregamentoNuvem />
       </div>
     </CesiumContext.Provider>
   );
