@@ -72,8 +72,8 @@ export function TaxaOcupacaoJundiaiLayer({ layer }: Props) {
   const cor = layer?.options?.customColor ?? COR_OCUPACAO;
   const [dados, setDados] = useState<Colecao | null>(null);
   const [desenhada, setDesenhada] = useState(false);
-  // No 2D, com quadradinhos vetoriais disponíveis, o GeoJSON nem é baixado.
-  const usarMvt = !isCesium && !!servico.mvtUrl;
+  // Com quadradinhos vetoriais disponíveis (2D e 3D), o GeoJSON nem é baixado.
+  const usarMvt = !!servico.mvtUrl && !!servico.limites;
 
   useEffect(() => {
     if (!url || usarMvt) return;
@@ -95,7 +95,11 @@ export function TaxaOcupacaoJundiaiLayer({ layer }: Props) {
   if (usarMvt) {
     return (
       <>
-        <LotesMvt2D servico={servico} cor={cor} aoDesenhar={setDesenhada} />
+        {isCesium ? (
+          <Desenho3DMvt servico={servico} cor={cor} aoDesenhar={setDesenhada} />
+        ) : (
+          <LotesMvt2D servico={servico} cor={cor} aoDesenhar={setDesenhada} />
+        )}
         {desenhada && <LegendaJundiai chave="taxa-ocupacao" />}
       </>
     );
@@ -271,7 +275,143 @@ function Lotes2D({ dados, cor, aoDesenhar }: PropsDesenho) {
   );
 }
 
+// ---------------------------------------------------------------------------------------
+// 3D. Cada lote chega como: polígonos do lote, polígonos da ocupação e as linhas do
+// contorno a desenhar. Do GeoJSON (reserva) ou dos quadradinhos vetoriais da AWS.
+
+type LoteDesenho = {
+  lote: number[][][][]; // polígonos (anéis em [lon, lat])
+  ocupacao: number[][][][];
+  linhas: number[][][]; // trechos de contorno em [lon, lat]
+};
+
+function lotesDoGeoJSON(dados: Colecao): LoteDesenho[] {
+  const lista: LoteDesenho[] = [];
+  for (let i = 0; i + 1 < dados.features.length; i += 2) {
+    const lote = dados.features[i];
+    const ocupacao = dados.features[i + 1];
+    if (lote.properties.tipo !== "lote" || ocupacao.properties.tipo !== "ocupacao") continue;
+    const pl = poligonos(lote.geometry);
+    lista.push({ lote: pl, ocupacao: poligonos(ocupacao.geometry), linhas: pl.map((p) => p[0]) });
+  }
+  return lista;
+}
+
+// Zoom dos quadradinhos lidos pelo 3D: o z16 cobre o recorte em ~29 arquivos e tem todos os
+// 8.414 lotes, com precisão de ~15 cm (4096 unidades por quadradinho de ~560 m).
+const ZOOM_MVT_3D = 16;
+
+function lonDoX(x: number, z: number) {
+  return (x / 2 ** z) * 360 - 180;
+}
+function latDoY(y: number, z: number) {
+  const n = Math.PI - (2 * Math.PI * y) / 2 ** z;
+  return (180 / Math.PI) * Math.atan(Math.sinh(n));
+}
+
+// Cada quadradinho traz os lotes cortados na borda dele (mais uma margem). O corte vira um
+// lado reto que não existe no lote: as linhas de contorno descartam os trechos inteiramente
+// fora do quadradinho (o vizinho desenha esse pedaço). Os preenchimentos se sobrepõem só na
+// margem, com a mesma cor, então não aparece emenda.
+async function lotesDosQuadradinhos(servico: Servico): Promise<LoteDesenho[]> {
+  const { mvtUrl, limites } = servico;
+  if (!mvtUrl || !limites) return [];
+  const z = ZOOM_MVT_3D;
+  const n = 2 ** z;
+  const xDe = (lon: number) => Math.floor(((lon + 180) / 360) * n);
+  const yDe = (lat: number) => {
+    const r = (lat * Math.PI) / 180;
+    return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
+  };
+  const [oeste, sul, leste, norte] = limites;
+  const pedidos: Promise<LoteDesenho[]>[] = [];
+  for (let x = xDe(oeste); x <= xDe(leste); x++) {
+    for (let y = yDe(norte); y <= yDe(sul); y++) {
+      const endereco = mvtUrl.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
+      pedidos.push(
+        buscarQuadradinho(endereco).then((vt) => {
+          const camada = vt?.layers.lotes;
+          if (!camada) return [];
+          const w = lonDoX(x, z), e = lonDoX(x + 1, z), nn = latDoY(y, z), s = latDoY(y + 1, z);
+          const fora = (p: number[]) => [p[0] < w, p[0] > e, p[1] > nn, p[1] < s];
+          const porGid = new Map<string, LoteDesenho>();
+          for (let i = 0; i < camada.length; i++) {
+            const f = camada.feature(i);
+            const g = f.toGeoJSON(x, y, z).geometry as Feicao["geometry"];
+            if (g.type !== "Polygon" && g.type !== "MultiPolygon") continue;
+            const chave = String(f.properties.gid);
+            let item = porGid.get(chave);
+            if (!item) porGid.set(chave, (item = { lote: [], ocupacao: [], linhas: [] }));
+            const polis = poligonos(g);
+            if (f.properties.tipo === "ocupacao") {
+              item.ocupacao.push(...polis);
+              continue;
+            }
+            item.lote.push(...polis);
+            for (const p of polis) {
+              // Quebra o contorno nos trechos de corte (os dois pontos fora do mesmo lado).
+              let trecho: number[][] = [];
+              const anel = p[0];
+              for (let k = 0; k < anel.length; k++) {
+                const a = anel[k];
+                const b = anel[(k + 1) % anel.length];
+                const fa = fora(a), fb = fora(b);
+                const corte = fa.some((v, j) => v && fb[j]);
+                if (corte) {
+                  if (trecho.length > 1) item.linhas.push(trecho);
+                  trecho = [];
+                } else {
+                  if (trecho.length === 0) trecho.push(a);
+                  trecho.push(b);
+                }
+              }
+              if (trecho.length > 1) item.linhas.push(trecho);
+            }
+          }
+          return [...porGid.values()].filter((l) => l.lote.length > 0);
+        })
+      );
+    }
+  }
+  return (await Promise.all(pedidos)).flat();
+}
+
+function Desenho3DMvt({
+  servico,
+  cor,
+  aoDesenhar
+}: {
+  servico: Servico;
+  cor: string;
+  aoDesenhar: (sim: boolean) => void;
+}) {
+  const [lotes, setLotes] = useState<LoteDesenho[] | null>(null);
+  useEffect(() => {
+    let cancelado = false;
+    lotesDosQuadradinhos(servico)
+      .then((l) => !cancelado && setLotes(l))
+      .catch((err) => console.error("[TaxaOcupacaoJundiaiLayer] Falha nos quadradinhos (3D):", err));
+    return () => {
+      cancelado = true;
+    };
+  }, [servico.mvtUrl, servico.limites?.join(",")]);
+  return lotes ? <Lotes3D lotes={lotes} cor={cor} aoDesenhar={aoDesenhar} /> : null;
+}
+
 function Desenho3D({ dados, cor, aoDesenhar }: PropsDesenho) {
+  const lotes = useMemo(() => lotesDoGeoJSON(dados), [dados]);
+  return <Lotes3D lotes={lotes} cor={cor} aoDesenhar={aoDesenhar} />;
+}
+
+function Lotes3D({
+  lotes,
+  cor,
+  aoDesenhar
+}: {
+  lotes: LoteDesenho[];
+  cor: string;
+  aoDesenhar: (sim: boolean) => void;
+}) {
   const viewer = useCesiumContext();
 
   useEffect(() => {
@@ -294,14 +434,18 @@ function Desenho3D({ dados, cor, aoDesenhar }: PropsDesenho) {
         Cesium.Color.fromCssColorString(cor)
       );
 
-      for (let i = 0; i + 1 < dados.features.length; i += 2) {
-        const lote = dados.features[i];
-        const ocupacao = dados.features[i + 1];
-        if (lote.properties.tipo !== "lote" || ocupacao.properties.tipo !== "ocupacao") continue;
-        const pecas = poligonos(ocupacao.geometry);
+      for (const item of lotes) {
+        const pecas = item.ocupacao;
+        for (const trecho of item.linhas) {
+          linhas.push(
+            new Cesium.GeometryInstance({
+              geometry: new Cesium.GroundPolylineGeometry({ positions: anel(trecho), width: 1 })
+            })
+          );
+        }
 
         // Faixa marrom: o lote com as peças da ocupação recortadas.
-        for (const aneisLote of poligonos(lote.geometry)) {
+        for (const aneisLote of item.lote) {
           const contorno = anel(aneisLote[0]);
           faixas.push(
             new Cesium.GeometryInstance({
@@ -312,11 +456,6 @@ function Desenho3D({ dados, cor, aoDesenhar }: PropsDesenho) {
                 )
               }),
               attributes: { color: corLote }
-            })
-          );
-          linhas.push(
-            new Cesium.GeometryInstance({
-              geometry: new Cesium.GroundPolylineGeometry({ positions: contorno, width: 1 })
             })
           );
         }
@@ -362,7 +501,7 @@ function Desenho3D({ dados, cor, aoDesenhar }: PropsDesenho) {
       if (viewer.isDestroyed()) return;
       criadas.forEach((p) => viewer.scene.groundPrimitives.remove(p));
     };
-  }, [viewer, dados, cor, aoDesenhar]);
+  }, [viewer, lotes, cor, aoDesenhar]);
 
   return null;
 }
