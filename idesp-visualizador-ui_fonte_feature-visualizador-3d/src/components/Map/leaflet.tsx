@@ -154,10 +154,14 @@ const ENDERECO_RELEVO: Record<Relevo, string> = {
 // `nuvem` = nuvem de pontos LiDAR de Jundiaí no lugar do relevo (card "Nuvem de
 // pontos", 26/11): os pontos, já na altitude real, só na área do MDT em malha. Desde
 // 01/12 o card liga a nuvem junto com o MDS, e o relevo pode ser desligado à parte.
+// 17/12 (Renato): duas nuvens no menu — "normal" (a de sempre, mais leve) e "densa"
+// (todos os pontos do LiDAR, mais pesada). `false` = nenhuma nuvem.
+export type Nuvem = "normal" | "densa";
+
 export const useRelevo = create<{
   relevo: Relevo | null;
   sombreado: boolean;
-  nuvem: boolean;
+  nuvem: Nuvem | false;
   trocando: boolean;
   erro: string | null;
   // 09/12 (Renato): o 3D abre em "Plano" (relevo null, globo liso). O usuário escolhe
@@ -171,20 +175,40 @@ export const useRelevo = create<{
 // cheia num raio de 2 km da estação e 1/4 no resto do município, em pirâmide com
 // refinamento ADD (de longe poucos pontos, de perto todos). Servida pelo backend em
 // /tiles/nuvem-jundiai (CONJUNTOS_DE_TILES); VITE_NUVEM_URL permite outro endereço.
-const ENDERECO_NUVEM: string =
-  import.meta.env.VITE_NUVEM_URL ??
-  // recorte_mdt_v1 (26/11): só a área do MDT, 1 de cada 2 pontos do LiDAR (~8 pts/m²).
-  // A nuvem do município inteiro (1/7, mais rala) continua em nuvem-jundiai/tileset.json.
-  `${import.meta.env.VITE_CONTEXT_URL}/tiles/nuvem-jundiai/recorte_mdt_v1/tileset.json`;
+const ENDERECO_NUVEM: Record<Nuvem, string> = {
+  normal:
+    import.meta.env.VITE_NUVEM_URL ??
+    // recorte_mdt_v1 (26/11): só a área do MDT, 1 de cada 2 pontos do LiDAR (~4,6 pts/m²).
+    // A nuvem do município inteiro (1/7, mais rala) continua em nuvem-jundiai/tileset.json.
+    `${import.meta.env.VITE_CONTEXT_URL}/tiles/nuvem-jundiai/recorte_mdt_v1/tileset.json`,
+  densa:
+    import.meta.env.VITE_NUVEM_DENSA_URL ??
+    // recorte_mdt_v2 (15/12): mesma área, todos os pontos do LiDAR (~9,3 pts/m², 3,9 GB).
+    `${import.meta.env.VITE_CONTEXT_URL}/tiles/nuvem-jundiai/recorte_mdt_v2/tileset.json`
+};
 
-const nuvensCarregadas = new WeakMap<Cesium.Viewer, Promise<Cesium.Cesium3DTileset>>();
+// Uma de cada tipo por viewer, carregada só na primeira vez que é escolhida.
+// (globalThis.Map: neste arquivo `Map` é o MapContainer do Leaflet.)
+type NuvensDoViewer = globalThis.Map<Nuvem, Promise<Cesium.Cesium3DTileset>>;
+const nuvensCarregadas = new WeakMap<Cesium.Viewer, NuvensDoViewer>();
 
-async function aplicarNuvem(viewer: Cesium.Viewer, ligada: boolean) {
+// Mostra a nuvem escolhida e esconde a outra (ou as duas, com `false`).
+async function aplicarNuvem(viewer: Cesium.Viewer, escolhida: Nuvem | false) {
   if (viewer.isDestroyed()) return;
-  let promessa = nuvensCarregadas.get(viewer);
+  let doViewer: NuvensDoViewer | undefined = nuvensCarregadas.get(viewer);
+  if (!doViewer) {
+    doViewer = new globalThis.Map();
+    nuvensCarregadas.set(viewer, doViewer);
+  }
+  for (const [tipo, promessa] of doViewer) {
+    if (tipo === escolhida) continue;
+    promessa.then((t) => { if (!viewer.isDestroyed()) t.show = false; }).catch(() => undefined);
+  }
+  if (!escolhida) return; // nenhuma nuvem: nada a baixar
+  let promessa = doViewer.get(escolhida);
   if (!promessa) {
-    if (!ligada) return; // nunca foi ligada: nada a esconder, e não baixa à toa
-    promessa = Cesium.Cesium3DTileset.fromUrl(ENDERECO_NUVEM).then((tileset) => {
+    const lista = doViewer;
+    promessa = Cesium.Cesium3DTileset.fromUrl(ENDERECO_NUVEM[escolhida]).then((tileset) => {
       // Atenuação: ponto maior quando a câmera está perto, para não abrir buracos.
       // maximumAttenuation: teto do tamanho do ponto em pixels. Sem ele o Cesium usa
       // o maximumScreenSpaceError e, de perto, os pontos viram "azulejos".
@@ -214,11 +238,12 @@ async function aplicarNuvem(viewer: Cesium.Viewer, ligada: boolean) {
       if (!viewer.isDestroyed()) viewer.scene.primitives.add(tileset);
       return tileset;
     });
-    nuvensCarregadas.set(viewer, promessa);
-    promessa.catch(() => nuvensCarregadas.delete(viewer));
+    lista.set(escolhida, promessa);
+    promessa.catch(() => lista.delete(escolhida));
   }
   const tileset = await promessa;
-  if (!viewer.isDestroyed()) tileset.show = ligada;
+  // O menu fica travado enquanto carrega (trocando), então não há troca no meio.
+  if (!viewer.isDestroyed()) tileset.show = true;
 }
 
 // ---- Relevo sombreado (hillshade), 24/11 ----------------------------------------
@@ -319,7 +344,7 @@ export async function trocarRelevo(
   viewer: Cesium.Viewer,
   relevo: Relevo | null,
   sombreado = false,
-  nuvem = false
+  nuvem: Nuvem | false = false
 ) {
   if (viewer.isDestroyed()) return;
   // Nuvem e relevo são independentes (01/12, Renato): o card da nuvem liga a nuvem
@@ -346,7 +371,7 @@ export async function trocarRelevo(
     await aplicarNuvem(viewer, nuvem);
     useRelevo.setState({ relevo, sombreado, nuvem, trocando: false });
   } catch (err) {
-    const nome = nuvem ? "Nuvem de pontos" : `Relevo ${relevo?.toUpperCase() ?? "liso"}`;
+    const nome = nuvem === "densa" ? "Nuvem de pontos densa" : nuvem ? "Nuvem de pontos" : `Relevo ${relevo?.toUpperCase() ?? "liso"}`;
     console.error(`Falha ao carregar: ${nome}`, err);
     useRelevo.setState({
       trocando: false,
@@ -415,7 +440,7 @@ function initCesium(
       useRelevo.getState();
     aplicarSombreado(viewer, relevoInicial, sombreadoInicial);
     // Se estava com a nuvem de pontos, ela volta junto, com o relevo que estava escolhido.
-    if (nuvemInicial) void aplicarNuvem(viewer, true).catch((err) =>
+    if (nuvemInicial) void aplicarNuvem(viewer, nuvemInicial).catch((err) =>
       console.error("Falha ao carregar a nuvem de pontos:", err)
     );
     relevosProntos.set(

@@ -312,6 +312,44 @@ export const potencialCaMaximoJundiai = makeCamadaEdificacoes(
   "potencial"
 );
 
+// Taxa de Ocupação (17/12, Renato): contorno de cada lote (preto) e, dentro dele, o
+// lote encolhido com área = Area_TO (Area_lote x TO), em salmão. Arquivo gerado por
+// ferramentas_1/gerar_taxa_ocupacao.py a partir dos lotes da Ana. Começa desligada.
+// VITE_LOTES_URL permite servir o arquivo de outro lugar (AWS/CDN).
+export const LOTES_TAXA_OCUPACAO_URL =
+  import.meta.env.VITE_LOTES_URL ??
+  `${import.meta.env.VITE_CONTEXT_URL}/tiles/edificacoes-jundiai/lotes_taxa_ocupacao_v1.geojson`;
+
+// O 2D usa os mesmos lotes em quadradinhos vetoriais (MVT, z12–18, gerados do GeoJSON acima
+// com o ogr2ogr do QGIS): o navegador só desenha o pedaço da tela, com os atributos de cada
+// lote preservados. O 3D continua lendo o GeoJSON. VITE_LOTES_MVT_URL = modelo {z}/{x}/{y}.
+export const LOTES_TAXA_OCUPACAO_MVT_URL =
+  import.meta.env.VITE_LOTES_MVT_URL ??
+  `${import.meta.env.VITE_CONTEXT_URL}/tiles/edificacoes-jundiai/lotes_taxa_ocupacao_mvt_v1/{z}/{x}/{y}.pbf`;
+
+export const taxaOcupacaoJundiai = (() => {
+  const layer = makeThreeDLayer({
+    type: "3d",
+    id: "lotes-taxa-ocupacao-jundiai",
+    name: "Taxa de Ocupação — Jundiaí",
+    title: "Taxa de Ocupação — Jundiaí",
+    url: LOTES_TAXA_OCUPACAO_URL
+  });
+  return {
+    ...layer,
+    service: {
+      ...layer.service,
+      mvtUrl: LOTES_TAXA_OCUPACAO_MVT_URL,
+      // metadata.json dos quadradinhos: área com dado e zooms gerados.
+      limites: [-46.8843, -23.2127, -46.8575, -23.1857],
+      zoomMin: 12,
+      zoomMax: 18
+    },
+    tileLayer: "TaxaOcupacaoJundiaiLayer",
+    options: { ...layer.options, visible: false }
+  };
+})();
+
 // Ortofoto como camada do painel, começando desligada como as construções. A
 // fonte depende do ambiente:
 // - com VITE_TITILER_URL (só na máquina do dev): o nosso COG de Jundiaí (33
@@ -406,7 +444,9 @@ export const camadaSombreadoMds = makeCamadaSombreado(
 export const camadaSombreadoMdt = makeCamadaSombreado(
   "mdt",
   import.meta.env.VITE_SOMBREADO_MDT_URL,
-  [-46.9, -23.222, -46.845, -23.168],
+  // 17/12: sombreado do MDT do município inteiro (antes: só o recorte da estação,
+  // [-46.9, -23.222, -46.845, -23.168]).
+  [-47.133, -23.38, -46.745, -22.995],
   18
 );
 
@@ -451,6 +491,7 @@ export const pasta3D = {
     edificacoesJundiai,
     potencialCaBasicoJundiai,
     potencialCaMaximoJundiai,
+    taxaOcupacaoJundiai,
     camadaHidrografia,
     camadaOrtofoto,
     // Abaixo da ortofoto, como pedido em 01/12. Só entram com a URL no ambiente.

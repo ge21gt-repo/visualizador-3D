@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import * as Cesium from "cesium";
-import { create } from "zustand";
 import { esperarRelevo, useCesiumContext, useRelevo } from "../leaflet";
-import { usePainel } from "../../layer-painel/hook";
-import { afastamentoDosPaineis } from "../../layer-painel/largura";
+import { LegendaJundiai, useItensNaLegenda } from "./legenda-jundiai";
 import {
   alturasDoRelevo,
   carregarEdificacoes,
@@ -52,18 +49,6 @@ type Props = {
     options?: { customColor?: string };
   };
 };
-
-// Legenda única para as duas camadas: cada uma se registra enquanto está desenhada.
-const useLegenda = create<{ modos: ModoEdificacoes[] }>(() => ({ modos: [] }));
-
-function registrarNaLegenda(modo: ModoEdificacoes) {
-  useLegenda.setState(({ modos }) => ({ modos: [...modos, modo] }));
-  return () =>
-    useLegenda.setState(({ modos }) => {
-      const i = modos.indexOf(modo);
-      return { modos: i < 0 ? modos : [...modos.slice(0, i), ...modos.slice(i + 1)] };
-    });
-}
 
 function material(cor: string, alfa = ALFA) {
   return new Cesium.ColorMaterialProperty(Cesium.Color.fromCssColorString(cor).withAlpha(alfa));
@@ -184,45 +169,18 @@ export function EdificacoesJundiaiLayer({ layer }: Props) {
     };
   }, [viewer, edificacoes, relevo, modo, corEscolhida]);
 
-  useEffect(() => {
-    if (!desenhada) return;
-    return registrarNaLegenda(modo);
-  }, [desenhada, modo]);
-
-  // Só uma das camadas desenha a legenda (a primeira registrada).
-  const primeira = useLegenda((estado) => estado.modos[0]);
-  return desenhada && primeira === modo ? <LegendaEdificacoes /> : null;
-}
-
-const MARGEM = 16;
-
-function LegendaEdificacoes() {
-  const modos = useLegenda((estado) => estado.modos);
-  const { isOpen, isSubOpen } = usePainel();
-  const direita = afastamentoDosPaineis(MARGEM, (isOpen ? 1 : 0) + (isSubOpen ? 1 : 0));
-
-  const itens = [
-    modos.includes("atual") && { cor: COR_ATUAL, texto: "Altura praticada (atual)" },
-    modos.includes("basico") && { cor: COR_BASICO, texto: "Potencial até o CA básico" },
-    modos.includes("potencial") && { cor: COR_POTENCIAL, texto: "Potencial até o CA máximo" },
-    DESTACAR_CORTADO && modos.includes("potencial") && {
-      cor: COR_CORTADO,
-      texto: "Potencial cortado no gabarito (Limite_H)"
-    }
-  ].filter(Boolean) as { cor: string; texto: string }[];
-
-  return createPortal(
-    <div
-      className="fixed bottom-12 z-[1000] rounded-md bg-[#303336]/90 px-3 py-2 text-[12px] leading-5 text-white shadow-lg transition-all"
-      style={{ right: direita }}
-    >
-      {itens.map(({ cor, texto }) => (
-        <div key={texto} className="flex items-center gap-2">
-          <span className="inline-block h-3 w-3 rounded-sm" style={{ background: cor }} />
-          {texto}
-        </div>
-      ))}
-    </div>,
-    document.body
-  );
+  // Quadro de legenda comum da pasta (legenda-jundiai.tsx): cada camada entra com o seu item.
+  const chave = `edificacoes-${modo}`;
+  const itens = {
+    atual: [{ cor: COR_ATUAL, texto: "Altura praticada (atual)" }],
+    basico: [{ cor: COR_BASICO, texto: "Potencial até o CA básico" }],
+    potencial: [
+      { cor: COR_POTENCIAL, texto: "Potencial até o CA máximo" },
+      ...(DESTACAR_CORTADO
+        ? [{ cor: COR_CORTADO, texto: "Potencial cortado no gabarito (Limite_H)" }]
+        : [])
+    ]
+  }[modo];
+  useItensNaLegenda(chave, { atual: 1, basico: 2, potencial: 3 }[modo], itens, desenhada);
+  return desenhada ? <LegendaJundiai chave={chave} /> : null;
 }

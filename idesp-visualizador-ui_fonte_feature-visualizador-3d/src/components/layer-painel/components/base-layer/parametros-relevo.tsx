@@ -10,7 +10,9 @@ import { trocarRelevo, useMapType, useRelevo, useViewer3D } from "../../../Map/l
 // ícone do globo (3d-cesium.tsx, color="blue").
 // Os sombreados (MDT/MDS) saíram da tela até definirem onde ficam; o código deles
 // continua em leaflet.tsx (aplicarSombreado).
-type Opcao = "plano" | "mdt" | "mds" | "nuvem";
+// 17/12 (Renato): "nuvem_densa" = a nuvem com todos os pontos (mais pesada), logo
+// abaixo da nuvem de sempre.
+type Opcao = "plano" | "mdt" | "mds" | "nuvem" | "nuvem_densa";
 
 const TITULO = "Parâmetros de Relevo";
 const AZUL_DO_GLOBO = "blue";
@@ -19,7 +21,8 @@ const OPCOES: { value: Opcao; label: string }[] = [
   { value: "plano", label: "2D (Sem Relevo)" },
   { value: "mdt", label: "MDT - Modelo Digital de Terreno" },
   { value: "mds", label: "MDS - Modelo Digital de Superfície" },
-  { value: "nuvem", label: "Nuvem de Pontos + MDT" }
+  { value: "nuvem", label: "Nuvem de Pontos + MDT" },
+  { value: "nuvem_densa", label: "Nuvem de Pontos (Densa) + MDT" }
 ];
 
 export function ParametrosRelevo() {
@@ -28,12 +31,14 @@ export function ParametrosRelevo() {
   const { relevo, nuvem, trocando, erro } = useRelevo();
   if (!isCesium) return null;
 
-  const atual: Opcao = nuvem ? "nuvem" : relevo ?? "plano";
+  const atual: Opcao =
+    nuvem === "densa" ? "nuvem_densa" : nuvem ? "nuvem" : relevo ?? "plano";
 
   const escolher = (opcao: Opcao) => {
     if (!viewer || opcao === atual) return;
     if (opcao === "plano") void trocarRelevo(viewer, null);
-    else if (opcao === "nuvem") void trocarRelevo(viewer, "mdt", false, true);
+    else if (opcao === "nuvem") void trocarRelevo(viewer, "mdt", false, "normal");
+    else if (opcao === "nuvem_densa") void trocarRelevo(viewer, "mdt", false, "densa");
     else void trocarRelevo(viewer, opcao);
   };
 
