@@ -157,6 +157,15 @@ export function makePanTo(
 }
 
 // Componente wrapper para o drag functionality
+// No 2D o nome da camada é cortado em 25 letras (comportamento original do
+// IDESP). No 3D o painel acompanha a largura da tela (layer-painel/largura.ts),
+// então o nome vai inteiro e só é cortado com "..." pelo CSS (truncate) quando
+// não couber (16/12, Renato). O nome completo segue no balão do mouse.
+function encurtarTitulo(title: string, isCesium: boolean) {
+  if (isCesium || !(title?.length > 25)) return title;
+  return title.slice(0, 25) + "...";
+}
+
 function DraggableWrapper({ children }: PropsWithChildren) {
   // Como não temos mais o useDraggable hook, este wrapper
   // simplesmente renderiza os children sem funcionalidade de drag
@@ -244,7 +253,7 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
   const title: string = getIdentifier(
     getTitle(data) || props.title || props?.service?.title || props?.service?.name
   );
-  const shortTitle = title?.length > 25 ? title?.slice(0, 25) + "..." : title;
+  const shortTitle = encurtarTitulo(title, isCesium);
   const { toggle, setId } = useAddLayerModal();
 
   const openServiceModal = () => {
@@ -613,7 +622,8 @@ export function FolderItemAnotacoes(props: any) {
   const { data, isError, isLoading } = useLayer(props?.service);
 
   const title: string = props?.service.name;
-  const shortTitle = title?.length > 25 ? title?.slice(0, 25) + "..." : title;
+  const { isCesium } = useMapType();
+  const shortTitle = encurtarTitulo(title, isCesium);
   const { toggle, setId } = useAddLayerModal();
 
   const openServiceModal = () => {

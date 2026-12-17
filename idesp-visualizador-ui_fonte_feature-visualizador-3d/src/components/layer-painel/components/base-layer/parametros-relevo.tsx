@@ -5,8 +5,9 @@ import { trocarRelevo, useMapType, useRelevo, useViewer3D } from "../../../Map/l
 // "Parâmetros de Relevo" (09/12, Renato): substitui a aba "Base 3D". Fica no painel
 // Camadas, entre as pastas e o Mapa Base, e só aparece com o 3D ligado. Uma escolha
 // por vez; o 3D abre em "Plano" (globo liso), sem nenhum modelo carregado.
-// Fechado, o menu mostra sempre o título "Parâmetros de Relevo"; aberto, a opção em
-// uso aparece marcada no mesmo azul do ícone do globo (3d-cesium.tsx, color="blue").
+// Fechado, o menu mostra a opção em uso (desde 15/12), exceto em "2D (Sem Relevo)",
+// que mantém o título "Parâmetros de Relevo"; aberto, a opção em uso aparece marcada no mesmo azul do
+// ícone do globo (3d-cesium.tsx, color="blue").
 // Os sombreados (MDT/MDS) saíram da tela até definirem onde ficam; o código deles
 // continua em leaflet.tsx (aplicarSombreado).
 type Opcao = "plano" | "mdt" | "mds" | "nuvem";
@@ -60,7 +61,12 @@ export function ParametrosRelevo() {
           value={atual}
           options={OPCOES}
           onChange={escolher}
-          labelRender={() => TITULO}
+          // Fechado, mostra a opção em uso (15/12, Renato), e o nome completo no
+          // balão do mouse quando não cabe na largura do painel. Em "2D (Sem Relevo)"
+          // não há relevo a mostrar: fica o título "Parâmetros de Relevo", como antes.
+          labelRender={({ value, label }) =>
+            value === "plano" ? TITULO : <span title={String(label)}>{label}</span>
+          }
           disabled={!viewer || trocando}
           className="w-full"
           // Mesma fonte do título "Mapa Base" (herda do painel); o antd forçaria 14 px.

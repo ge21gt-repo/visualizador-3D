@@ -3,6 +3,8 @@ import { Catalog } from "../../../ui/Catalog";
 import { Folder } from "./folder";
 import { reorder } from "../../../../utils/obj";
 import { DragDropContext, Droppable, OnDragEndResponder } from "react-beautiful-dnd";
+import { useState } from "react";
+import { useMapType } from "../../../Map/leaflet";
 
 type folderType = {
   title: string;
@@ -20,11 +22,16 @@ const emptyFolder: folderType = {
 
 export function FolderBoard({ folders = [] }: { folders: folderType[] }) {
   const form = useFormContext();
- 
+  const { isCesium } = useMapType();
+  // No 3D (16/12, Renato), a pasta recém-criada já abre com o nome em edição e
+  // a lista rola até ela. Guarda o índice dela até a pasta assumir a edição.
+  const [pastaNova, setPastaNova] = useState<number | null>(null);
+
   const actions = {
     "add-folder": () => {
       const currentFolders = form.getValues("folders") ?? [];
       form.setValue("folders", [...currentFolders, emptyFolder]);
+      if (isCesium) setPastaNova(currentFolders.length);
     },
     "open-catalog": () => {
       // a lógica do catálogo permanece a mesma
@@ -108,6 +115,8 @@ export function FolderBoard({ folders = [] }: { folders: folderType[] }) {
                   open={folder.open}
                   layers={folder.layers}
                   index={index}
+                  editarAoCriar={pastaNova === index}
+                  aoComecarEdicao={() => setPastaNova(null)}
                 />
               ))}
               {provided.placeholder}

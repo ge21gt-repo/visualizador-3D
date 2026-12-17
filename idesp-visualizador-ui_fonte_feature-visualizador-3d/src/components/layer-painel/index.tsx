@@ -10,6 +10,7 @@ import TabsComponents, { StylingBoard, TabsBoard } from "./components/tabs";
 import { Slot } from "@radix-ui/react-slot";
 import { useDefaultLayerFolder } from "../../service/annotations/index.service";
 import { useKc } from "../../service/auth/useKc";
+import { LARGURA_PAINEL } from "./largura";
 
 export function ButtonPainel() {
   const { toggle, isOpen } = usePainel();
@@ -122,15 +123,14 @@ export function LayerPainel() {
           />
         )}
         <div
-          className={cn(
-            "flex h-full w-96 flex-col bg-white",
-            !isSubOpen && "w-0"
-          )}
+          className="flex h-full flex-col bg-white"
+          style={{ width: isSubOpen ? LARGURA_PAINEL : 0 }}
         >
           <SubTabComponent />
         </div>
         <div
-          className={cn("flex h-full w-96 flex-col bg-white", !isOpen && "w-0")}
+          className="flex h-full flex-col bg-white"
+          style={{ width: isOpen ? LARGURA_PAINEL : 0 }}
         >
           <TabComponent />
         </div>

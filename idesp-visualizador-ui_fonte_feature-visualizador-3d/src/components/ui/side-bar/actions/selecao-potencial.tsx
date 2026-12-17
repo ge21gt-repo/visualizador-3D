@@ -12,6 +12,7 @@ import {
   SomaDaArea
 } from "../../../../service/edificacoes";
 import { usePainel } from "../../../layer-painel/hook";
+import { afastamentoDosPaineis } from "../../../layer-painel/largura";
 
 // Ferramenta de seleção de área e soma do potencial construtivo, adaptada do
 // "Manual — Ferramenta de Seleção e Cálculo de Potencial Construtivo"
@@ -39,9 +40,8 @@ const COR_AREA = Cesium.Color.fromCssColorString("#CC3300").withAlpha(0.5);
 const COR_CONTORNO = Cesium.Color.fromCssColorString("#7A1F00");
 
 // O painel de resultado fica à direita, mas não pode cobrir o painel "Camadas"
-// (e o painel de sub-abas), que abrem do lado direito com 384 px cada — daí a
-// margem passar a contar quantos estão abertos.
-const LARGURA_PAINEL_LATERAL = 384;
+// (e o painel de sub-abas), que abrem do lado direito com a largura de
+// LARGURA_PAINEL cada (proporcional à tela) — daí a margem contar quantos estão abertos.
 const MARGEM = 16;
 
 const numero = (valor: number, casas = 0) =>
@@ -56,10 +56,10 @@ export const SelecaoPotencialBtn = () => {
   const [resultado, setResultado] = useState<SomaDaArea | null>(null);
 
   const { isOpen, isSubOpen } = usePainel();
-  const afastamentoDireita =
-    MARGEM +
-    (isOpen ? LARGURA_PAINEL_LATERAL : 0) +
-    (isSubOpen ? LARGURA_PAINEL_LATERAL : 0);
+  const afastamentoDireita = afastamentoDosPaineis(
+    MARGEM,
+    (isOpen ? 1 : 0) + (isSubOpen ? 1 : 0)
+  );
 
   const handlerRef = useRef<Cesium.ScreenSpaceEventHandler | null>(null);
   const pontosRef = useRef<Cesium.Cartesian3[]>([]);

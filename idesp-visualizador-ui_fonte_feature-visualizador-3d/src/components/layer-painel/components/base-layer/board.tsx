@@ -131,7 +131,7 @@ export function BaseLayerBoard() {
       <p className="ps-2">Mapa Base</p>
       <div
         ref={ref}
-        className="w-96 h-full flex gap-2 overflow-auto overflow-y-scroll relative"
+        className="w-full h-full flex gap-2 overflow-auto overflow-y-scroll relative"
         onWheel={onWheel}
         onScroll={onScroll}
       >

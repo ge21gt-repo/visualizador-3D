@@ -4,6 +4,7 @@ import * as Cesium from "cesium";
 import { create } from "zustand";
 import { esperarRelevo, useCesiumContext, useRelevo } from "../leaflet";
 import { usePainel } from "../../layer-painel/hook";
+import { afastamentoDosPaineis } from "../../layer-painel/largura";
 import {
   alturasDoRelevo,
   carregarEdificacoes,
@@ -193,14 +194,12 @@ export function EdificacoesJundiaiLayer({ layer }: Props) {
   return desenhada && primeira === modo ? <LegendaEdificacoes /> : null;
 }
 
-const LARGURA_PAINEL_LATERAL = 384;
 const MARGEM = 16;
 
 function LegendaEdificacoes() {
   const modos = useLegenda((estado) => estado.modos);
   const { isOpen, isSubOpen } = usePainel();
-  const direita =
-    MARGEM + (isOpen ? LARGURA_PAINEL_LATERAL : 0) + (isSubOpen ? LARGURA_PAINEL_LATERAL : 0);
+  const direita = afastamentoDosPaineis(MARGEM, (isOpen ? 1 : 0) + (isSubOpen ? 1 : 0));
 
   const itens = [
     modos.includes("atual") && { cor: COR_ATUAL, texto: "Altura praticada (atual)" },

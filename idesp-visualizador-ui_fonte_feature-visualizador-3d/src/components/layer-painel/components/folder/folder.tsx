@@ -2,7 +2,7 @@ import { PiDotsSixVerticalBold } from "react-icons/pi";
 import { Render } from "../../../../utils/render-components";
 import { FaRegFolder, FaRegFolderOpen } from "react-icons/fa";
 import { useFormContext } from "react-hook-form";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "../../../ui/input";
 import {
   Draggable,
@@ -61,19 +61,25 @@ export function FolderItems({
   );
 }
 
-export function Folder({ 
-  title, 
-  open, 
-  layers, 
-  index 
+export function Folder({
+  title,
+  open,
+  layers,
+  index,
+  editarAoCriar = false,
+  aoComecarEdicao
 }: {
   title: string;
   open: boolean;
   layers: any[];
   index: number;
+  editarAoCriar?: boolean;
+  aoComecarEdicao?: () => void;
 }) {
   const form = useFormContext();
   const id = "folders." + index;
+  const cabecalhoRef = useRef<HTMLDivElement>(null);
+  const [selecionarNome, setSelecionarNome] = useState(false);
 
   const toggleFolder = () => {
     const folder = form.getValues(id);
@@ -91,6 +97,26 @@ export function Folder({
     }
     setIsEditing(!isEditing);
   };
+
+  // Pasta recém-criada no 3D (FolderBoard): entra em edição do nome.
+  useEffect(() => {
+    if (!editarAoCriar) return;
+    setIsEditing(true);
+    setSelecionarNome(true);
+    aoComecarEdicao?.();
+  }, [editarAoCriar, aoComecarEdicao]);
+
+  // Com o campo na tela: rola a lista até ele, põe o cursor e seleciona o texto
+  // padrão ("Clique para editar o nome da pasta"), para a digitação substituí-lo.
+  useEffect(() => {
+    if (!isEditing || !selecionarNome) return;
+    const campo = cabecalhoRef.current?.querySelector("input");
+    if (!campo) return;
+    campo.scrollIntoView({ block: "center", behavior: "smooth" });
+    campo.focus({ preventScroll: true });
+    campo.select();
+    setSelecionarNome(false);
+  }, [isEditing, selecionarNome]);
 
   const hasVisible = layers?.some?.((l: any) => l.options?.visible);
 
@@ -153,7 +179,7 @@ export function Folder({
                 ref={provided.innerRef}
                 {...provided.draggableProps}
             >
-                <div className="flex h-[50px] w-full items-center justify-between gap-2 rounded-t-md p-2 hover:bg-Primary-50">
+                <div ref={cabecalhoRef} className="flex h-[50px] w-full items-center justify-between gap-2 rounded-t-md p-2 hover:bg-Primary-50">
                     <div
                         className="flex min-w-0 flex-1 items-center gap-2"
                     >
