@@ -4,8 +4,9 @@ import L from "leaflet";
 import { GeoJSON, useMap, useMapEvent } from "react-leaflet";
 import { VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
-import { useCesiumContext, useMapType } from "../leaflet";
+import { esperarRelevo, useCesiumContext, useMapType, useRelevo } from "../leaflet";
 import { LegendaJundiai, useItensNaLegenda } from "./legenda-jundiai";
+import { dentroDoPoligono } from "../../../service/edificacoes";
 
 // "Taxa de Ocupação — Jundiaí" (17/12, Renato). Lotes da Ana (Lotes_Parametros_Recorte_1km)
 // convertidos por ferramentas_1/gerar_taxa_ocupacao.py em duas feições por lote, em pares
@@ -15,9 +16,11 @@ import { LegendaJundiai, useItensNaLegenda } from "./legenda-jundiai";
 //                      com área = Area_TO (Area_lote x TO, que já vem no arquivo).
 // Desenho como no QGIS do Renato: o lote pintado de MARROM com linha preta fina, e a
 // ocupação em SALMÃO por cima; a sobra (recuo) aparece como uma faixa marrom.
-// No 3D, polígonos "colados" no chão não respeitam ordem de sobreposição, então o marrom é
-// desenhado só como a faixa (lote com a ocupação recortada como buraco). Nenhum lote do
-// arquivo tem buraco próprio, então a faixa é exata.
+// Desde 21/12 o 3D usa placas paradas na altura do chão (ver Lotes3D), só sobre o MDT: o
+// lote marrom inteiro e a ocupação salmão um pouco acima dele, como no 2D.
+
+// Quanto as placas ficam acima do chão amostrado (evita que o relevo "pisque" por cima).
+const ACIMA_DO_CHAO = 0.3;
 
 export const COR_LOTE = "#8C5F0F";
 export const COR_OCUPACAO = "#FAD4BF";
@@ -283,6 +286,7 @@ type LoteDesenho = {
   lote: number[][][][]; // polígonos (anéis em [lon, lat])
   ocupacao: number[][][][];
   linhas: number[][][]; // trechos de contorno em [lon, lat]
+  gid: string; // o mesmo lote cortado em vários quadradinhos tem o mesmo gid
 };
 
 function lotesDoGeoJSON(dados: Colecao): LoteDesenho[] {
@@ -292,7 +296,12 @@ function lotesDoGeoJSON(dados: Colecao): LoteDesenho[] {
     const ocupacao = dados.features[i + 1];
     if (lote.properties.tipo !== "lote" || ocupacao.properties.tipo !== "ocupacao") continue;
     const pl = poligonos(lote.geometry);
-    lista.push({ lote: pl, ocupacao: poligonos(ocupacao.geometry), linhas: pl.map((p) => p[0]) });
+    lista.push({
+      lote: pl,
+      ocupacao: poligonos(ocupacao.geometry),
+      linhas: pl.map((p) => p[0]),
+      gid: String((lote.properties as { gid?: unknown }).gid ?? i)
+    });
   }
   return lista;
 }
@@ -341,7 +350,7 @@ async function lotesDosQuadradinhos(servico: Servico): Promise<LoteDesenho[]> {
             if (g.type !== "Polygon" && g.type !== "MultiPolygon") continue;
             const chave = String(f.properties.gid);
             let item = porGid.get(chave);
-            if (!item) porGid.set(chave, (item = { lote: [], ocupacao: [], linhas: [] }));
+            if (!item) porGid.set(chave, (item = { lote: [], ocupacao: [], linhas: [], gid: chave }));
             const polis = poligonos(g);
             if (f.properties.tipo === "ocupacao") {
               item.ocupacao.push(...polis);
@@ -403,6 +412,27 @@ function Desenho3D({ dados, cor, aoDesenhar }: PropsDesenho) {
   return <Lotes3D lotes={lotes} cor={cor} aoDesenhar={aoDesenhar} />;
 }
 
+// Pontos de uma grade 4×4 sobre a caixa de cada polígono do lote, só os que caem dentro
+// dele: é onde se confere se o chão do meio sobe acima da placa.
+function pontosInternos(poligonosDoLote: number[][][][]): number[][] {
+  const saida: number[][] = [];
+  for (const p of poligonosDoLote) {
+    const anel = p[0];
+    let o = Infinity, l = -Infinity, s = Infinity, n = -Infinity;
+    for (const [lon, lat] of anel) {
+      o = Math.min(o, lon); l = Math.max(l, lon); s = Math.min(s, lat); n = Math.max(n, lat);
+    }
+    for (let i = 1; i <= 4; i++) {
+      for (let j = 1; j <= 4; j++) {
+        const lon = o + ((l - o) * i) / 5;
+        const lat = s + ((n - s) * j) / 5;
+        if (dentroDoPoligono(lon, lat, anel)) saida.push([lon, lat]);
+      }
+    }
+  }
+  return saida;
+}
+
 function Lotes3D({
   lotes,
   cor,
@@ -413,17 +443,63 @@ function Lotes3D({
   aoDesenhar: (sim: boolean) => void;
 }) {
   const viewer = useCesiumContext();
+  const relevo = useRelevo((estado) => estado.relevo);
 
   useEffect(() => {
     if (!viewer) return;
     let cancelado = false;
-    const criadas: (Cesium.GroundPrimitive | Cesium.GroundPolylinePrimitive)[] = [];
+    const criadas: Cesium.Primitive[] = [];
 
     (async () => {
-      await Cesium.GroundPrimitive.initializeTerrainHeights();
+      await esperarRelevo(viewer);
       if (cancelado || viewer.isDestroyed()) return;
 
-      const anel = (a: number[][]) => Cesium.Cartesian3.fromDegreesArray(a.flat());
+      // Placas paradas (21/12, Renato): em vez de "pintar" o relevo a cada quadro
+      // (GroundPrimitive), o chão é lido UMA vez nos vértices e em alguns pontos dentro de
+      // cada lote, e o lote vira placa plana na altura mais alta lida, um pouco acima, como
+      // as construções. A mesma altura vale para todos os pedaços do lote (pelo gid), para
+      // não haver degrau entre quadradinhos. A camada só é usada sobre o MDT (o painel trava
+      // o olho fora dele), cujo chão é liso.
+      const todos: number[][][] = [];
+      const internos: number[][][] = []; // pontos internos, por item
+      for (const item of lotes) {
+        for (const p of item.lote) todos.push(p[0]);
+        for (const p of item.ocupacao) todos.push(p[0]);
+        for (const t of item.linhas) todos.push(t);
+        internos.push(pontosInternos(item.lote));
+      }
+      const pontos = [...todos, ...internos].flatMap((a) =>
+        a.map(([lon, lat]) => Cesium.Cartographic.fromDegrees(lon, lat))
+      );
+      let amostras: (number | undefined)[] = [];
+      try {
+        const amostrados = await Cesium.sampleTerrainMostDetailed(viewer.terrainProvider, pontos);
+        amostras = amostrados.map((p) => (Number.isFinite(p.height) ? p.height : undefined));
+      } catch (err) {
+        console.error("[TaxaOcupacaoJundiaiLayer] Falha ao amostrar o relevo:", err);
+      }
+      if (cancelado || viewer.isDestroyed()) return;
+
+      // Fora da área com relevo a amostra vem ~0 ou falta: fica no elipsoide.
+      const chao = (h: number | undefined) => (h === undefined || Math.abs(h) < 5 ? 0 : h);
+      // Uma altura por lote (pelo gid): o chão mais alto lido nele. Placas planas e
+      // paralelas, então o salmão nunca cruza o marrom.
+      const alturaPorGid = new Map<string, number>();
+      const subir = (gid: string, h: number) =>
+        alturaPorGid.set(gid, Math.max(alturaPorGid.get(gid) ?? -Infinity, h));
+      let k = 0;
+      lotes.forEach((item) => {
+        const n =
+          item.lote.reduce((s, p) => s + p[0].length, 0) +
+          item.ocupacao.reduce((s, p) => s + p[0].length, 0) +
+          item.linhas.reduce((s, t) => s + t.length, 0);
+        for (let j = 0; j < n; j++) subir(item.gid, chao(amostras[k++]));
+      });
+      lotes.forEach((item, i) => {
+        for (let j = 0; j < internos[i].length; j++) subir(item.gid, chao(amostras[k++]));
+      });
+      const em = (a: number[][], altura: number) =>
+        a.map(([lon, lat]) => Cesium.Cartesian3.fromDegrees(lon, lat, altura));
       const faixas: Cesium.GeometryInstance[] = [];
       const miolos: Cesium.GeometryInstance[] = [];
       const linhas: Cesium.GeometryInstance[] = [];
@@ -433,27 +509,40 @@ function Lotes3D({
       const corMiolo = Cesium.ColorGeometryInstanceAttribute.fromColor(
         Cesium.Color.fromCssColorString(cor)
       );
+      const corLinha = Cesium.ColorGeometryInstanceAttribute.fromColor(
+        Cesium.Color.fromCssColorString(COR_LINHA_LOTE)
+      );
 
       for (const item of lotes) {
         const pecas = item.ocupacao;
+        // Camadas na mesma ordem do 2D: faixa marrom, salmão um pouco acima (ganha onde
+        // dois lotes do arquivo se sobrepõem) e a linha preta por cima de tudo.
+        const base = ACIMA_DO_CHAO + (alturaPorGid.get(item.gid) ?? 0);
         for (const trecho of item.linhas) {
           linhas.push(
             new Cesium.GeometryInstance({
-              geometry: new Cesium.GroundPolylineGeometry({ positions: anel(trecho), width: 1 })
+              geometry: new Cesium.PolylineGeometry({
+                positions: em(trecho, base + 0.25),
+                width: 1,
+                arcType: Cesium.ArcType.NONE,
+                vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT
+              }),
+              attributes: { color: corLinha }
             })
           );
         }
 
-        // Faixa marrom: o lote com as peças da ocupação recortadas.
+        // Lote marrom.
+        // Com placas de verdade o salmão (mais alto) cobre o marrom, então o lote vai inteiro,
+        // sem buraco: nos lotes grandes cortados pelos quadradinhos o buraco falhava e o
+        // marrom cobria tudo (21/12).
         for (const aneisLote of item.lote) {
-          const contorno = anel(aneisLote[0]);
           faixas.push(
             new Cesium.GeometryInstance({
               geometry: new Cesium.PolygonGeometry({
-                polygonHierarchy: new Cesium.PolygonHierarchy(
-                  contorno,
-                  pecas.map((p) => new Cesium.PolygonHierarchy(anel(p[0])))
-                )
+                polygonHierarchy: new Cesium.PolygonHierarchy(em(aneisLote[0], base)),
+                perPositionHeight: true,
+                vertexFormat: Cesium.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT
               }),
               attributes: { color: corLote }
             })
@@ -463,7 +552,11 @@ function Lotes3D({
         for (const p of pecas) {
           miolos.push(
             new Cesium.GeometryInstance({
-              geometry: new Cesium.PolygonGeometry({ polygonHierarchy: new Cesium.PolygonHierarchy(anel(p[0])) }),
+              geometry: new Cesium.PolygonGeometry({
+                polygonHierarchy: new Cesium.PolygonHierarchy(em(p[0], base + 0.15)),
+                perPositionHeight: true,
+                vertexFormat: Cesium.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT
+              }),
               attributes: { color: corMiolo }
             })
           );
@@ -471,26 +564,20 @@ function Lotes3D({
       }
 
       const preenchimento = (instancias: Cesium.GeometryInstance[]) =>
-        new Cesium.GroundPrimitive({
+        new Cesium.Primitive({
           geometryInstances: instancias,
-          appearance: new Cesium.PerInstanceColorAppearance({ flat: true, translucent: false }),
-          classificationType: Cesium.ClassificationType.TERRAIN
+          appearance: new Cesium.PerInstanceColorAppearance({ flat: true, translucent: false })
         });
 
       criadas.push(
         preenchimento(faixas),
         preenchimento(miolos),
-        new Cesium.GroundPolylinePrimitive({
+        new Cesium.Primitive({
           geometryInstances: linhas,
-          appearance: new Cesium.PolylineMaterialAppearance({
-            material: Cesium.Material.fromType("Color", {
-              color: Cesium.Color.fromCssColorString(COR_LINHA_LOTE).withAlpha(0.9)
-            })
-          }),
-          classificationType: Cesium.ClassificationType.TERRAIN
+          appearance: new Cesium.PolylineColorAppearance({ translucent: false })
         })
       );
-      criadas.forEach((p) => viewer.scene.groundPrimitives.add(p));
+      criadas.forEach((p) => viewer.scene.primitives.add(p));
       viewer.scene.requestRender();
       aoDesenhar(true);
     })().catch((err) => console.error("[TaxaOcupacaoJundiaiLayer] Falha ao desenhar:", err));
@@ -499,9 +586,9 @@ function Lotes3D({
       cancelado = true;
       aoDesenhar(false);
       if (viewer.isDestroyed()) return;
-      criadas.forEach((p) => viewer.scene.groundPrimitives.remove(p));
+      criadas.forEach((p) => viewer.scene.primitives.remove(p));
     };
-  }, [viewer, lotes, cor, aoDesenhar]);
+  }, [viewer, lotes, cor, aoDesenhar, relevo]);
 
   return null;
 }

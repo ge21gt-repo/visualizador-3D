@@ -178,12 +178,17 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
   const form = useFormContext();
   const keyItem = props.id + "." + props.index;
 
-  // Construções atuais (cinza) só existem sobre o relevo MDT: no MDS o prédio já
-  // está no próprio relevo (reunião de 09/11). No MDS o olho fica travado, e
-  // voltar para o MDS desliga a camada.
+  // Camadas de Jundiaí que só existem sobre o relevo MDT: construções atuais (cinza,
+  // reunião de 09/11) e, desde 21/12 (Renato), também os potenciais CA básico e CA
+  // máximo e a Taxa de Ocupação. Fora do MDT o olho fica travado, e trocar o relevo
+  // desliga a camada. A Taxa de Ocupação também tem desenho no 2D: lá ela segue livre.
   const relevo = useRelevo((estado) => estado.relevo);
-  const soNoMdt = props?.service?.modo === "atual";
-  const travadoNoMds = soNoMdt && relevo !== "mdt";
+  const { isCesium } = useMapType();
+  const ehTaxaOcupacao = props?.tileLayer === "TaxaOcupacaoJundiaiLayer";
+  const soNoMdt =
+    ["atual", "basico", "potencial"].includes(props?.service?.modo) ||
+    ehTaxaOcupacao;
+  const travadoNoMds = soNoMdt && relevo !== "mdt" && !(ehTaxaOcupacao && !isCesium);
   useEffect(() => {
     if (!travadoNoMds) return;
     const key = keyItem + ".options";
@@ -196,7 +201,6 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
   // o relevo mudar (pelo menu ou por outro sombreado), ela se desliga, para a sombra
   // nunca ficar sobre o relevo errado. Ligada no 2D, o relevo troca ao entrar no 3D.
   const relevoVinculado: "mds" | "mdt" | undefined = props?.service?.relevo;
-  const { isCesium } = useMapType();
   const viewer = useViewer3D((estado) => estado.viewer);
   const trocandoRelevo = useRelevo((estado) => estado.trocando);
   const visivel = !!props?.options?.visible;

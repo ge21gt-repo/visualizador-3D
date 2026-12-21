@@ -16,6 +16,8 @@ import {
 // | MDS    | bloqueado: o MDS já tem o prédio | do telhado (amostra do MDS) até + estoque            |
 // | MDT    | do chão até + Alt_Atual          | de chão + Alt_Atual até chão + min(CA máx, gabarito) |
 //
+// Desde 21/12 (Renato), os potenciais também ficam bloqueados fora do MDT (o painel trava o
+// olho, ver folder-item.tsx); a linha "MDS" da tabela fica só como histórico.
 // "null não mexe": sem CA máximo não há bloco laranja. Prédio sem altura positiva não é criado.
 // O Cesium3DBuildingsLayer continua existindo para as camadas 3D enviadas por upload.
 //
@@ -74,7 +76,8 @@ export function EdificacoesJundiaiLayer({ layer }: Props) {
   const url = layer?.service?.url;
   const modo: ModoEdificacoes = layer?.service?.modo ?? "potencial";
   const corEscolhida = layer?.options?.customColor;
-  const bloqueado = modo === "atual" && relevo !== "mdt";
+  // Desde 21/12 (Renato) os três modos só existem sobre o MDT, como o cinza.
+  const bloqueado = relevo !== "mdt";
 
   const [edificacoes, setEdificacoes] = useState<Edificacao[] | null>(null);
   const [desenhada, setDesenhada] = useState(false);
