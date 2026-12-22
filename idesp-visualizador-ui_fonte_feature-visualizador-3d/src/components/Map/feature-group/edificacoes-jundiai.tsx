@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Cesium from "cesium";
-import { esperarRelevo, useCesiumContext, useRelevo } from "../leaflet";
+import { esperarRelevo, useCesiumContext, useMapType, useRelevo } from "../leaflet";
 import { LegendaJundiai, useItensNaLegenda } from "./legenda-jundiai";
 import {
   alturasDoRelevo,
@@ -16,8 +16,11 @@ import {
 // | MDS    | bloqueado: o MDS já tem o prédio | do telhado (amostra do MDS) até + estoque            |
 // | MDT    | do chão até + Alt_Atual          | de chão + Alt_Atual até chão + min(CA máx, gabarito) |
 //
-// Desde 21/12 (Renato), os potenciais também ficam bloqueados fora do MDT (o painel trava o
-// olho, ver folder-item.tsx); a linha "MDS" da tabela fica só como histórico.
+// Desde 21/12 (Renato), os potenciais também ficam bloqueados no MDS (o painel trava o olho,
+// ver folder-item.tsx); a linha "MDS" da tabela fica só como histórico.
+// Sem relevo ("2D (Sem Relevo)" no menu, 22/12, Renato): mesma regra do MDT, com o chão liso
+// na altura 0.
+// Só existem no 3D: no mapa 2D o olho fica travado (22/12, Renato).
 // "null não mexe": sem CA máximo não há bloco laranja. Prédio sem altura positiva não é criado.
 // O Cesium3DBuildingsLayer continua existindo para as camadas 3D enviadas por upload.
 //
@@ -70,14 +73,23 @@ function contornosDe(edificacao: Edificacao) {
   return lista;
 }
 
+// Metros que o modo desenha em cada prédio; 0 = o prédio não aparece naquela camada.
+function alturaDoModo(edificacao: Edificacao, modo: ModoEdificacoes) {
+  if (modo === "atual") return edificacao.altAtual;
+  return modo === "basico" ? edificacao.estoqueBasico : edificacao.estoque;
+}
+
+const COR_DO_MODO = { atual: COR_ATUAL, basico: COR_BASICO, potencial: COR_POTENCIAL };
+
 export function EdificacoesJundiaiLayer({ layer }: Props) {
+  const { isCesium } = useMapType();
   const viewer = useCesiumContext();
   const relevo = useRelevo((estado) => estado.relevo);
   const url = layer?.service?.url;
   const modo: ModoEdificacoes = layer?.service?.modo ?? "potencial";
   const corEscolhida = layer?.options?.customColor;
-  // Desde 21/12 (Renato) os três modos só existem sobre o MDT, como o cinza.
-  const bloqueado = relevo !== "mdt";
+  // Valem no 3D, sobre o MDT ou sem relevo; no MDS o prédio já está no relevo.
+  const bloqueado = !isCesium || relevo === "mds";
 
   const [edificacoes, setEdificacoes] = useState<Edificacao[] | null>(null);
   const [desenhada, setDesenhada] = useState(false);
@@ -105,37 +117,34 @@ export function EdificacoesJundiaiLayer({ layer }: Props) {
       await esperarRelevo(viewer);
       if (cancelado || viewer.isDestroyed()) return;
       let alturas: (number | undefined)[] = [];
-      try {
+      // Sem relevo não há o que amostrar: o chão é 0 em todo lugar.
+      if (relevo === null) alturas = edificacoes.map(() => 0);
+      else try {
         alturas = await alturasDoRelevo(viewer.terrainProvider, edificacoes);
       } catch (err) {
         console.error("[EdificacoesJundiaiLayer] Falha ao amostrar o relevo:", err);
       }
       if (cancelado || viewer.isDestroyed()) return;
 
-      const sobreMdt = relevo === "mdt";
-      const corDoModo = { atual: COR_ATUAL, basico: COR_BASICO, potencial: COR_POTENCIAL }[modo];
-      const principal = material(corEscolhida ?? corDoModo);
+      const sobreOChao = relevo !== "mds";
+      const principal = material(corEscolhida ?? COR_DO_MODO[modo]);
       const cortado = material(COR_CORTADO);
       const relativoAoChao = new Cesium.ConstantProperty(Cesium.HeightReference.RELATIVE_TO_GROUND);
 
       fonte = new Cesium.CustomDataSource(`edificacoes-${modo}`);
       edificacoes.forEach((edificacao, indice) => {
         // Altura extrudada e ponto de partida, contados a partir da amostra do relevo.
-        const extrusao =
-          modo === "atual"
-            ? edificacao.altAtual
-            : modo === "basico"
-              ? edificacao.estoqueBasico
-              : edificacao.estoque;
+        const extrusao = alturaDoModo(edificacao, modo);
         if (!(extrusao > 0)) return;
-        // Os dois potenciais (básico e máximo) empilham sobre o cinza no MDT.
-        const desnivel = modo !== "atual" && sobreMdt ? edificacao.altAtual : 0;
+        // Os dois potenciais (básico e máximo) empilham sobre o cinza.
+        const desnivel = modo !== "atual" && sobreOChao ? edificacao.altAtual : 0;
 
         // Fora da área com relevo, a amostra vem ~0 (ou falta): acompanhar o que estiver
         // desenhado, em vez de afundar o prédio num buraco.
         const amostra = alturas[indice];
-        const semRelevo = amostra === undefined || Math.abs(amostra) < 5;
-        const base = (semRelevo ? 0 : amostra) + desnivel;
+        // Com o globo liso a base é 0 mesmo, em altura absoluta (heightReference pesa, ver abaixo).
+        const semRelevo = relevo !== null && (amostra === undefined || Math.abs(amostra) < 5);
+        const base = (semRelevo ? 0 : (amostra ?? 0)) + desnivel;
 
         contornosDe(edificacao).forEach((hierarquia, parte) => {
           fonte!.entities.add({

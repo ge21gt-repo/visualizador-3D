@@ -30,3 +30,6 @@ dist-ssr
 .env
 .env.*
 !env.example
+
+# Modelos 3D (GLB): dados, não código.
+public/modelos

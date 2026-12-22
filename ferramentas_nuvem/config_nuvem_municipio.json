@@ -1,0 +1,17 @@
+{
+  "pastaLaz": "C:/Users/Renato Costa/Documents/IGC_Project/jundiaí_laz",
+  "ortofoto": "C:/Users/Renato Costa/Documents/IGC_Project/VS_Projects/IDESP_HOMOLOGACAO_nao_usados/ortofoto_jundiai_cog.tif",
+  "pastaTrabalho": "C:/Users/Renato Costa/Documents/IGC_Project/nuvem_trabalho_municipio",
+  "saida": "C:/Users/Renato Costa/Documents/IGC_Project/VS_Projects/IDESP_3D_Jundiai_2026-09-18/v11/tiles-data/nuvem-jundiai/municipio_v1",
+  "pdal": "C:/Program Files/QGIS 3.44.12/bin/pdal.exe",
+  "projData": "C:/Program Files/QGIS 3.44.12/share/proj",
+  "decimacao": 2,
+  "densidadeAlvo": 4.6,
+  "gdalCacheMb": 256,
+  "raioDenso": 1000000,
+  "fracaoFora": 1,
+  "niveis": 9,
+  "erroRaiz": 1024,
+  "estacao": { "lon": -46.87239, "lat": -23.19521 },
+  "raiz": { "oeste": -47.08, "leste": -46.73, "sul": -23.37, "norte": -23.02 }
+}

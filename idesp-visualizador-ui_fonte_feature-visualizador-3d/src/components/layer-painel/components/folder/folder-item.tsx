@@ -5,6 +5,7 @@ import { Dropdown, Tooltip } from "antd";
 import { get, useFormContext } from "react-hook-form";
 import { ItemType } from "antd/es/menu/interface";
 import { PropsWithChildren, useEffect, useMemo, useRef, useState } from "react";
+import { camadaSoNo3D } from "../../../../utils/camada-so-no-3d";
 import { trocarRelevo, useMapType, useRelevo, useViewer3D } from "../../../Map/leaflet";
 import { cn, uriBuilderByLocation } from "../../../../utils/cn";
 import { useLayer } from "./hook";
@@ -178,17 +179,21 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
   const form = useFormContext();
   const keyItem = props.id + "." + props.index;
 
-  // Camadas de Jundiaí que só existem sobre o relevo MDT: construções atuais (cinza,
+  // Camadas de Jundiaí que não existem sobre o relevo MDS: construções atuais (cinza,
   // reunião de 09/11) e, desde 21/12 (Renato), também os potenciais CA básico e CA
-  // máximo e a Taxa de Ocupação. Fora do MDT o olho fica travado, e trocar o relevo
-  // desliga a camada. A Taxa de Ocupação também tem desenho no 2D: lá ela segue livre.
+  // máximo e a Taxa de Ocupação. No MDS o olho fica travado, e trocar para ele
+  // desliga a camada. No MDT e em "2D (Sem Relevo)" elas ficam livres.
+  // No mapa 2D elas e os sombreados MDS/MDT ficam travados e sem desenho, mas guardam o
+  // ligado/desligado para a volta ao 3D (22/12, Renato; ver camadaSoNo3D).
   const relevo = useRelevo((estado) => estado.relevo);
   const { isCesium } = useMapType();
-  const ehTaxaOcupacao = props?.tileLayer === "TaxaOcupacaoJundiaiLayer";
-  const soNoMdt =
+  const foraDoMds =
     ["atual", "basico", "potencial"].includes(props?.service?.modo) ||
-    ehTaxaOcupacao;
-  const travadoNoMds = soNoMdt && relevo !== "mdt" && !(ehTaxaOcupacao && !isCesium);
+    props?.tileLayer === "TaxaOcupacaoJundiaiLayer" ||
+    props?.tileLayer === "ModeloJundiaiLayer";
+  const travadoNoMds = isCesium && foraDoMds && relevo === "mds";
+  const travadoNo2D = !isCesium && camadaSoNo3D(props);
+  const travado = travadoNoMds || travadoNo2D;
   useEffect(() => {
     if (!travadoNoMds) return;
     const key = keyItem + ".options";
@@ -220,7 +225,7 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
   }, [relevoVinculado, isCesium, viewer, visivel, trocandoRelevo, relevo, keyItem, form]);
 
   const toggleVisible = () => {
-    if (travadoNoMds) return;
+    if (travado) return;
     const key = keyItem + ".options";
     const item = form.getValues(key);
     form.setValue(key, {
@@ -501,19 +506,30 @@ export function FolderItem(props: any & { dragHandleProps?: any }) {
           </TooltipIf>
           {props.visibility && (
             <TooltipIf
-              bool={travadoNoMds}
-              title="Disponível com o relevo MDT (Mapa Base → Relevo)"
+              bool={travado}
+              title={
+                travadoNo2D
+                  ? "Disponível no 3D"
+                  : "Disponível com o relevo MDT ou 2D (Sem Relevo)"
+              }
             >
               <div
                 className={cn(
                   "shrink-0 p-1",
-                  travadoNoMds ? "cursor-not-allowed opacity-40" : "cursor-pointer"
+                  travado ? "cursor-not-allowed opacity-40" : "cursor-pointer"
                 )}
                 role="button"
-                aria-disabled={travadoNoMds}
+                aria-disabled={travado}
                 onClick={toggleVisible}
               >
-                <Render {...{ ...options, component: props.visibility }} />
+                <Render
+                  {...{
+                    ...options,
+                    // Travada: olho fechado, mesmo que esteja guardada como ligada para o 3D.
+                    visible: options?.visible && !travado,
+                    component: props.visibility
+                  }}
+                />
               </div>
             </TooltipIf>
           )}

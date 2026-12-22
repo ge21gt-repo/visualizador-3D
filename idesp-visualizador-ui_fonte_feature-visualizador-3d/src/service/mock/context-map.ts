@@ -1,3 +1,4 @@
+import { BASE_PATH } from "../../constants/base-path";
 export const cswLayerPreservacao = {
   type: "csw",
   id: "{7955505F-4F13-47DE-9930-5886319ACB6C}",
@@ -320,9 +321,9 @@ export const LOTES_TAXA_OCUPACAO_URL =
   import.meta.env.VITE_LOTES_URL ??
   `${import.meta.env.VITE_CONTEXT_URL}/tiles/edificacoes-jundiai/lotes_taxa_ocupacao_v1.geojson`;
 
-// O 2D usa os mesmos lotes em quadradinhos vetoriais (MVT, z12–18, gerados do GeoJSON acima
+// O desenho usa os mesmos lotes em quadradinhos vetoriais (MVT, z12–18, gerados do GeoJSON acima
 // com o ogr2ogr do QGIS): o navegador só desenha o pedaço da tela, com os atributos de cada
-// lote preservados. O 3D continua lendo o GeoJSON. VITE_LOTES_MVT_URL = modelo {z}/{x}/{y}.
+// lote preservados. O GeoJSON acima só é a origem deles. VITE_LOTES_MVT_URL = modelo {z}/{x}/{y}.
 export const LOTES_TAXA_OCUPACAO_MVT_URL =
   import.meta.env.VITE_LOTES_MVT_URL ??
   `${import.meta.env.VITE_CONTEXT_URL}/tiles/edificacoes-jundiai/lotes_taxa_ocupacao_mvt_v1/{z}/{x}/{y}.pbf`;
@@ -477,6 +478,33 @@ export const camadaHidrografia = {
   folderItem: "FolderItem"
 };
 
+// Estação de trem (22/12, Renato): modelo genérico do Danilo (Train_station.fbx) convertido
+// para GLB, com a escala e rotação próxima da que ele usou na Unity (1° a mais).
+// Posição e rumo: trilhos do modelo sobre os trilhos da ortofoto, conferidos nas duas pontas.
+// VITE_ESTACAO_URL permite servir o arquivo de outro lugar (AWS/CDN); sem ela, sai de
+// public/modelos, que fica fora do git (é dado, não código).
+export const estacaoTremJundiai = (() => {
+  const layer = makeThreeDLayer({
+    type: "3d",
+    id: "estacao-trem-jundiai",
+    name: "Estação de trem — Jundiaí",
+    title: "Estação de trem — Jundiaí",
+    url:
+      import.meta.env.VITE_ESTACAO_URL ??
+      `${window.location.origin}${BASE_PATH}/modelos/estacao_jundiai_v1.glb`,
+    lon: -46.87223,
+    lat: -23.195113,
+    rumo: 147.3,
+    // O chão do MDT não é plano ali: sem isto ele cobre parte dos trilhos do modelo.
+    ajusteAltura: 0.5
+  });
+  return {
+    ...layer,
+    tileLayer: "ModeloJundiaiLayer",
+    options: { ...layer.options, visible: false }
+  };
+})();
+
 // Pasta com tudo o que o 3D de Jundiaí tem para ligar no painel. Entra em
 // QUALQUER contexto (ver comRecursos3D em service/context-map): no IDESP de
 // verdade as camadas vêm do contexto salvo no banco, que não conhece estas.
@@ -492,6 +520,7 @@ export const pasta3D = {
     potencialCaBasicoJundiai,
     potencialCaMaximoJundiai,
     taxaOcupacaoJundiai,
+    estacaoTremJundiai,
     camadaHidrografia,
     camadaOrtofoto,
     // Abaixo da ortofoto, como pedido em 01/12. Só entram com a URL no ambiente.

@@ -10,6 +10,7 @@ import { Render } from "../../../utils/render-components";
 import { useLayer } from "../../layer-painel/components/folder/hook";
 import { usePainelDataGrid } from "../../data-grid/hook/usePainelDataGrid";
 import { useMapType } from "../leaflet";
+import { camadaSoNo3D } from "../../../utils/camada-so-no-3d";
 
 function getVisibleLayers(layer: layerType) {
   return layer.options.visible;
@@ -106,7 +107,13 @@ function RenderLayer(layer: layerType & { zIndex: number }) {
 export function CustomFeatureGroup() {
   const form = useFormContext();
 
-  const layers = getLayers(form.watch("folders") || []);
+  const { isCesium } = useMapType();
+
+  // As camadas que só existem no 3D continuam "ligadas" ao voltar para o mapa 2D (para
+  // reaparecer no globo), mas não são desenhadas nele.
+  const layers = getLayers(form.watch("folders") || []).filter(
+    (l) => isCesium || !camadaSoNo3D(l)
+  );
   return (
     <>
       {layers.map((l: any, zIndex) => (

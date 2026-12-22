@@ -100,6 +100,22 @@ function folhaTocaRecorte(arquivo) {
   return maxX >= utmX(RECORTE.oeste) - F && minX <= utmX(RECORTE.leste) + F &&
          maxY >= utmY(RECORTE.sul) - F && minY <= utmY(RECORTE.norte) + F;
 }
+// CFG.densidadeAlvo (pontos/m², 21/12): em vez de um "1 a cada N" fixo, cada folha ganha o
+// próprio N, para todas chegarem perto da mesma densidade (as folhas variam de ~9 a ~17
+// pontos/m²). Contagem e caixa vêm do cabeçalho do .laz (a parte não comprimida).
+function decimacaoDaFolha(arquivo) {
+  if (!CFG.densidadeAlvo) return DECIMACAO;
+  const fd = fs.openSync(path.join(pastaLaz, arquivo), "r");
+  const h = Buffer.alloc(375);
+  fs.readSync(fd, h, 0, 375, 0);
+  fs.closeSync(fd);
+  const menor = h[25];
+  let total = h.readUInt32LE(107);
+  if (!total && menor >= 4) total = Number(h.readBigUInt64LE(247));
+  const maxX = h.readDoubleLE(179), minX = h.readDoubleLE(187), maxY = h.readDoubleLE(195), minY = h.readDoubleLE(203);
+  const area = Math.max(1, (maxX - minX) * (maxY - minY));
+  return Math.max(1, Math.round(total / area / CFG.densidadeAlvo));
+}
 const dentroDoRecorte = (lon, lat) =>
   !RECORTE || (lon >= RECORTE.oeste && lon <= RECORTE.leste && lat >= RECORTE.sul && lat <= RECORTE.norte);
 
@@ -127,7 +143,7 @@ function trabalhar(k, N) {
     const pipeline = [
       { type: "readers.las", filename: path.join(pastaLaz, arquivo).replace(/\\/g, "/"), override_srs: "EPSG:31983" },
       { type: "filters.range", limits: "Classification![7:7],Classification![18:18]" },
-      { type: "filters.decimation", step: DECIMACAO },
+      { type: "filters.decimation", step: decimacaoDaFolha(arquivo) },
       { type: "filters.reprojection", out_srs: "EPSG:3857" },
       { type: "filters.colorization", raster: ortofoto.replace(/\\/g, "/"), dimensions: "Red:1:1.0, Green:2:1.0, Blue:3:1.0" },
       { type: "filters.reprojection", out_srs: "EPSG:4326" },
@@ -136,7 +152,11 @@ function trabalhar(k, N) {
     ];
     const pj = path.join(pastaTrabalho, `pipeline_${k}.json`);
     fs.writeFileSync(pj, JSON.stringify(pipeline));
-    const r = spawnSync(pdal, ["pipeline", "--stream", pj], { env: { ...process.env, PROJ_DATA: projData }, encoding: "utf8" });
+    // GDAL_CACHEMAX (MB) limita o cache da ortofoto em cada PDAL; sem isso o GDAL reserva
+    // ~5% da RAM por processo (21/12: teto de 10 GB no total).
+    const env = { ...process.env, PROJ_DATA: projData };
+    if (CFG.gdalCacheMb) env.GDAL_CACHEMAX = String(CFG.gdalCacheMb);
+    const r = spawnSync(pdal, ["pipeline", "--stream", pj], { env, encoding: "utf8" });
     if (r.status !== 0) {
       fs.appendFileSync(path.join(pastaTrabalho, `erros_${k}.txt`), `${arquivo}: ${r.stderr}\n`);
       console.log(`[${k}] ERRO em ${arquivo}`);

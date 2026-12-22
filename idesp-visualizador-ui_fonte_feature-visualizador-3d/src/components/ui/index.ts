@@ -28,6 +28,7 @@ export { XYZTileLayer } from "../Map/feature-group/tms";
 export { Cesium3DBuildingsLayer } from "../Map/feature-group/three-d-buildings";
 export { EdificacoesJundiaiLayer } from "../Map/feature-group/edificacoes-jundiai";
 export { TaxaOcupacaoJundiaiLayer } from "../Map/feature-group/taxa-ocupacao-jundiai";
+export { ModeloJundiaiLayer } from "../Map/feature-group/modelo-jundiai";
 export * from "../ui/side-bar/actions";
 export { DrawShapesBtn } from "./side-bar/actions/draw-shapes";
 export { Share } from "../../components/Map/share";

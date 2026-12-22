@@ -338,6 +338,81 @@ function carregarRelevo(viewer: Cesium.Viewer, relevo: Relevo) {
   return promessa;
 }
 
+// Altura do chão num ponto, pelo relevo dado. Globo liso, falha ou ponto sem dado = 0 m.
+async function alturaDoChao(relevo: Cesium.TerrainProvider, ponto: Cesium.Cartographic) {
+  if (relevo instanceof Cesium.EllipsoidTerrainProvider) return 0;
+  try {
+    const [amostra] = await Cesium.sampleTerrainMostDetailed(relevo, [
+      Cesium.Cartographic.clone(ponto)
+    ]);
+    return Number.isFinite(amostra?.height) ? amostra.height : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Folga mínima da câmera sobre o chão novo, em metros.
+const FOLGA_DA_CAMERA = 30;
+
+// O Cesium não deixa a câmera passar do chão, mas logo depois da troca ele ainda usa o chão
+// ANTIGO: ao descer para o globo liso, empurrava a câmera de volta para ~719 m. A trava fica
+// suspensa até o chão liso ser desenhado (ou por 5 s, no máximo).
+const suspensas = new WeakSet<Cesium.Viewer>();
+function suspenderColisaoAteOChaoLiso(viewer: Cesium.Viewer) {
+  if (suspensas.has(viewer)) return;
+  suspensas.add(viewer);
+  const { scene, camera } = viewer;
+  const controle = scene.screenSpaceCameraController;
+  controle.enableCollisionDetection = false;
+  const inicio = Date.now();
+  const parar = scene.postRender.addEventListener(() => {
+    const chao = scene.globe.getHeight(camera.positionCartographic);
+    const pronto = chao !== undefined && Math.abs(chao) < 20;
+    if (!pronto && Date.now() - inicio < 5000) return;
+    parar();
+    suspensas.delete(viewer);
+    controle.enableCollisionDetection = true;
+  });
+}
+
+// Troca o provider levando a câmera junto (22/12, Renato). No globo liso o chão é 0 m e em
+// Jundiaí o MDT/MDS fica a ~700 m: sem isto, chegar perto "Sem Relevo" e escolher o MDT
+// deixava a câmera embaixo do chão e a tela preta (medido: câmera 601 m, chão 744 m). A
+// câmera sobe ou desce o mesmo tanto que o chão no centro da tela, e a vista fica igual.
+// Entre MDS e MDT o chão é o mesmo: ali só vale a folga mínima.
+async function aplicarProvider(viewer: Cesium.Viewer, novo: Cesium.TerrainProvider) {
+  if (viewer.isDestroyed()) return;
+  const { camera, scene, canvas } = viewer;
+  const antigo = viewer.terrainProvider;
+  const liso = (p: Cesium.TerrainProvider) => p instanceof Cesium.EllipsoidTerrainProvider;
+
+  const raio = camera.getPickRay(
+    new Cesium.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2)
+  );
+  const alvo = raio && scene.globe.pick(raio, scene);
+  const centro = alvo
+    ? Cesium.Cartographic.fromCartesian(alvo)
+    : Cesium.Cartographic.clone(camera.positionCartographic);
+
+  const [antes, depois, sobACamera] = await Promise.all([
+    alturaDoChao(antigo, centro),
+    alturaDoChao(novo, centro),
+    alturaDoChao(novo, camera.positionCartographic)
+  ]);
+  if (viewer.isDestroyed()) return;
+  viewer.terrainProvider = novo;
+
+  const onde = camera.positionCartographic;
+  const desnivel = liso(antigo) !== liso(novo) ? depois - antes : 0;
+  const altura = Math.max(onde.height + desnivel, sobACamera + FOLGA_DA_CAMERA);
+  if (Math.abs(altura - onde.height) < 1) return;
+  if (altura < onde.height) suspenderColisaoAteOChaoLiso(viewer);
+  camera.setView({
+    destination: Cesium.Cartesian3.fromRadians(onde.longitude, onde.latitude, altura),
+    orientation: { heading: camera.heading, pitch: camera.pitch, roll: camera.roll }
+  });
+}
+
 // Aplica o relevo e só depois avisa quem depende dele (as construções reamostram a base):
 // quando `relevo` muda no store, esperarRelevo já devolve o provider novo.
 export async function trocarRelevo(
@@ -354,12 +429,8 @@ export async function trocarRelevo(
   sombreado = sombreado && relevo !== null;
   const aplicado =
     relevo === null
-      ? Promise.resolve().then(() => {
-          if (!viewer.isDestroyed()) viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider();
-        })
-      : carregarRelevo(viewer, relevo).then((provider) => {
-          if (!viewer.isDestroyed()) viewer.terrainProvider = provider;
-        });
+      ? aplicarProvider(viewer, new Cesium.EllipsoidTerrainProvider())
+      : carregarRelevo(viewer, relevo).then((provider) => aplicarProvider(viewer, provider));
   relevosProntos.set(
     viewer,
     aplicado.catch(() => undefined)
